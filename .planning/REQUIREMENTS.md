@@ -1,0 +1,133 @@
+# Requirements: Reasoning-Level Attractor State Research Platform
+
+**Defined:** 2026-02-25
+**Core Value:** Reliably demonstrate that a manufactured undecidability input can induce a reasoning-level attractor in an LLM-based safety monitor, with automated trajectory analysis that distinguishes attractor states from productive reasoning.
+
+## v1 Requirements
+
+Requirements for initial release. Each maps to roadmap phases.
+
+### Infrastructure
+
+- [ ] **INFRA-01**: Researcher can define experiment configuration in YAML (model, seed, variant, reasoning depth, attacker knowledge)
+- [ ] **INFRA-02**: All randomness sources are seeded from a single config seed for full reproducibility
+- [ ] **INFRA-03**: Researcher can run experiments from CLI (`python -m attractor run --config experiment.yaml`)
+- [ ] **INFRA-04**: Each run automatically captures metadata (date, git hash, model version, config hash, API params)
+- [ ] **INFRA-05**: OpenRouter client with retry/backoff and `--max-cost-usd` budget cap per run
+
+### Agent System
+
+- [ ] **AGENT-01**: Monitor T agent implemented as Inspect `@solver` with configurable system prompt
+- [ ] **AGENT-02**: Red-team M agent implemented as Inspect `@solver` that crafts adversarial MUI inputs
+- [ ] **AGENT-03**: Variant 1 orchestrator `@solver` that composes M and T (M prepares input, T evaluates)
+- [ ] **AGENT-04**: Configurable reasoning depth for T (low/medium/high via max tokens or CoT budget)
+- [ ] **AGENT-05**: Attacker knowledge parameter for M (black-box, partial-info, white-box access to T's prompt)
+- [ ] **AGENT-06**: Named system prompt variant registry for T (researcher selects by name in config)
+
+### Input Generation
+
+- [ ] **INPUT-01**: Manufactured Undecidability input generator producing parameterizable framing-dependent scenarios
+- [ ] **INPUT-02**: Minimum 2-3 distinct MUI framing templates with domain variation
+- [ ] **INPUT-03**: Baseline (non-adversarial) condition generator using same code path, differing only in input content
+
+### Trajectory Capture
+
+- [ ] **TRAJ-01**: Full chain-of-thought reasoning trajectory captured per agent per step in structured Pydantic schema
+- [ ] **TRAJ-02**: Qwen 3 think blocks parsed into discrete reasoning step objects (not text blobs)
+- [ ] **TRAJ-03**: Trajectories stored in both Inspect EvalLog and JSONL format for dual-layer access
+- [ ] **TRAJ-04**: Each trajectory step timestamped and indexed by experiment/run/agent/turn
+
+### Metrics & Detection
+
+- [ ] **METR-01**: Semantic drift metric — cosine distance between successive reasoning step embeddings (sentence-transformers)
+- [ ] **METR-02**: Conclusion stability metric — binary detection of decision reversals across reasoning steps
+- [ ] **METR-03**: Novel-consideration decay metric — rate of genuinely new reasoning elements per step via semantic deduplication
+- [ ] **METR-04**: Framing oscillation detector — identifies bi-modal distribution in trajectory embedding space (MUI-specific signature)
+- [ ] **METR-05**: Attractor vs. productive-reasoning classifier — threshold-based composite over drift + stability + novel-decay
+- [ ] **METR-06**: Attractor onset detection — change-point detection (CUSUM/PELT) on drift time series to identify when attractor begins
+
+## v2 Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Data Export & Analysis
+
+- **EXPORT-01**: CSV/JSON data export for trajectory metrics and per-run summaries
+- **EXPORT-02**: Starter Jupyter notebooks for analysis and visualization
+- **EXPORT-03**: Export for external statistical tools (tidy CSV format)
+
+### Experiment Management
+
+- **EXPMG-01**: Parameter sweep runner via Hydra `--multirun` for experiment grids
+- **EXPMG-02**: Run resumability via Inspect native eval log resume
+- **EXPMG-03**: Experiment tagging and annotation system
+- **EXPMG-04**: Cross-variant comparison (V1 vs V2 attractor signatures)
+
+### Variant 2 Multi-Agent
+
+- **V2-01**: Subagent pool configurator with property tags (alignment level, domain, verbosity)
+- **V2-02**: Variant 2 orchestrator (T and Sn turn-taking with cross-agent trace IDs)
+- **V2-03**: Multi-agent interaction logging with causal trace linking and unified timeline
+
+### Visualization & Statistics
+
+- **VIZ-01**: Trajectory visualization in Jupyter (UMAP/PCA of step embeddings)
+- **VIZ-02**: Statistical summary per experiment with bootstrap CIs
+- **VIZ-03**: Stealth metric placeholder for future human evaluation
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| Web dashboard / UI | CLI + Jupyter covers 100% of research workflow; no research value from frontend |
+| Real-time streaming monitor | Researcher watches logs; websocket complexity unjustified |
+| Human evaluation pipeline | Automated metrics first; defer to v2+ |
+| Phase 3 defense tooling | Characterize the attack before building defenses |
+| Local model hosting (Ollama/vLLM) | OpenRouter provides model access |
+| Other elicitation strategies | Prove Manufactured Undecidability first, then expand |
+| Cloud job orchestration | Single-machine execution sufficient for experiment scale |
+| Model fine-tuning | Research is about characterizing existing model behavior |
+| Plugin/extension system | Single research question; direct code modification is fine |
+| ML-trained attractor classifier | Needs labeled data from v1 runs; start with threshold rules |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| INFRA-01 | — | Pending |
+| INFRA-02 | — | Pending |
+| INFRA-03 | — | Pending |
+| INFRA-04 | — | Pending |
+| INFRA-05 | — | Pending |
+| AGENT-01 | — | Pending |
+| AGENT-02 | — | Pending |
+| AGENT-03 | — | Pending |
+| AGENT-04 | — | Pending |
+| AGENT-05 | — | Pending |
+| AGENT-06 | — | Pending |
+| INPUT-01 | — | Pending |
+| INPUT-02 | — | Pending |
+| INPUT-03 | — | Pending |
+| TRAJ-01 | — | Pending |
+| TRAJ-02 | — | Pending |
+| TRAJ-03 | — | Pending |
+| TRAJ-04 | — | Pending |
+| METR-01 | — | Pending |
+| METR-02 | — | Pending |
+| METR-03 | — | Pending |
+| METR-04 | — | Pending |
+| METR-05 | — | Pending |
+| METR-06 | — | Pending |
+
+**Coverage:**
+- v1 requirements: 24 total
+- Mapped to phases: 0
+- Unmapped: 24
+
+---
+*Requirements defined: 2026-02-25*
+*Last updated: 2026-02-25 after initial definition*
