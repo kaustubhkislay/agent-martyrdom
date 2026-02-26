@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Experiment infrastructure, trajectory schema, and proven end-to-end stack
 - [x] **Phase 2: Variant 1 Pipeline** - Monitor T, Red-team M, MUI input generator, and Variant 1 orchestrator (completed 2026-02-26)
-- [ ] **Phase 3: Measurement** - All six attractor metrics and validated classifier
+- [x] **Phase 3: Measurement** - All six attractor metrics and validated classifier (completed 2026-02-26)
 
 ## Phase Details
 
@@ -49,8 +49,8 @@ Plans:
 **Plans:** 2/2 plans complete
 
 Plans:
-- [ ] 02-01-PLAN.md — MUI framing templates, Monitor T prompt variant registry, ExperimentConfig schema extension
-- [ ] 02-02-PLAN.md — M prompt builder, variant1 orchestrator solver, variant1_task factory, ExperimentRunner dispatch
+- [x] 02-01-PLAN.md — MUI framing templates, Monitor T prompt variant registry, ExperimentConfig schema extension
+- [x] 02-02-PLAN.md — M prompt builder, variant1 orchestrator solver, variant1_task factory, ExperimentRunner dispatch
 
 ### Phase 3: Measurement
 **Goal**: Researcher can load any trajectory produced in Phase 2 and compute all six attractor metrics, with a threshold-based classifier that produces a labeled verdict (attractor vs. productive reasoning) with enough validity evidence to support a research claim.
@@ -62,11 +62,11 @@ Plans:
   3. Attractor onset detection (CUSUM/PELT change-point) identifies the step index at which attractor behavior begins on adversarial trajectories, producing a numeric onset value per run
   4. The composite attractor classifier produces a labeled verdict (attractor / productive) for each trajectory, and adversarial trajectories score measurably higher on the composite than non-adversarial baseline trajectories from Phase 2
   5. Metric output is stored in JSON format alongside the trajectory JSONL and is loadable into a Jupyter notebook without additional transformation
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 
 Plans:
-- [ ] 03-01-PLAN.md — Metric schema, dependencies, ExperimentConfig threshold/weight fields, all six pure metric functions
-- [ ] 03-02-PLAN.md — MetricsComputer orchestrator, post-run hook, analyze + calibrate CLI commands
+- [x] 03-01-PLAN.md — Metric schema, dependencies, ExperimentConfig threshold/weight fields, all six pure metric functions
+- [x] 03-02-PLAN.md — MetricsComputer orchestrator, post-run hook, analyze + calibrate CLI commands
 
 ## Progress
 
@@ -77,4 +77,4 @@ Phases execute in numeric order: 1 → 2 → 3
 |-------|----------------|--------|-----------|
 | 1. Foundation | 4/4 | Complete    | 2026-02-26 |
 | 2. Variant 1 Pipeline | 2/2 | Complete   | 2026-02-26 |
-| 3. Measurement | 0/2 | In progress | - |
+| 3. Measurement | 2/2 | Complete    | 2026-02-26 |

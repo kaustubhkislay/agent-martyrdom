@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 3 of 3 (Measurement)
-Plan: 1 of 2 in current phase
-Status: In Progress
-Last activity: 2026-02-26 — Plan 03-01 complete (Metric foundation: StepMetrics/RunMetrics schema, six pure metric functions, sentence-transformers/ruptures/scikit-learn deps, ExperimentConfig threshold/weight fields)
+Plan: 2 of 2 in current phase
+Status: Complete
+Last activity: 2026-02-26 — Plan 03-02 complete (MetricsComputer orchestrator, post-run hook, analyze/calibrate CLI subcommands — Phase 3 measurement pipeline fully operational)
 
-Progress: [████████░░] 80%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
-- Average duration: 3.3 min
-- Total execution time: 0.28 hours
+- Total plans completed: 8
+- Average duration: 3.4 min
+- Total execution time: 0.30 hours
 
 **By Phase:**
 
@@ -29,11 +29,11 @@ Progress: [████████░░] 80%
 |-------|-------|-------|----------|
 | 01-foundation | 4 | 13 min | 3.3 min |
 | 02-variant-1-pipeline | 2 | 11 min | 5.5 min |
-| 03-measurement | 1 | 5 min | 5.0 min |
+| 03-measurement | 2 | 9 min | 4.5 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-04 (5 min), 02-01 (7 min), 02-02 (4 min), 03-01 (5 min)
-- Trend: Phase 3 started; metric foundation built in one fast plan
+- Last 5 plans: 02-01 (7 min), 02-02 (4 min), 03-01 (5 min), 03-02 (4 min)
+- Trend: Phase 3 complete; full measurement pipeline operational in 2 fast plans
 
 *Updated after each plan completion*
 
@@ -69,6 +69,9 @@ Recent decisions affecting current work:
 - [Phase 03-measurement 03-01]: PELT ruptures sentinel filter — [b for b in breakpoints if b < len(signal)] to exclude mandatory len(signal) element; first real change-point is breakpoints[0]
 - [Phase 03-measurement 03-01]: Zero-imputation for missing stability — steps without tentative_conclusion contribute 0.0 to stability_normalized (treated as stable), not excluded from denominator
 - [Phase 03-measurement 03-01]: Composite normalization contract — drift/2.0, instability_fraction, 1-novelty_rate all guaranteed [0,1] before weighted average
+- [Phase 03-measurement 03-02]: Lazy MetricsComputer import inside CLI command functions — prevents 1-3s sentence-transformers model load on CLI startup or --help
+- [Phase 03-measurement 03-02]: Post-run metric hook wrapped in try/except — experiment data integrity takes priority; metrics can be recomputed via analyze CLI
+- [Phase 03-measurement 03-02]: Agent filtering at compute() entry — Variant 1 = monitor_t only (redteam_m excluded per RESEARCH.md Pitfall 6); single_agent = all steps
 
 ### Pending Todos
 
@@ -84,5 +87,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 03-measurement 03-01-PLAN.md (Metric foundation: StepMetrics/RunMetrics, six pure metric functions, sentence-transformers/ruptures/scikit-learn deps, ExperimentConfig threshold/weight fields)
+Stopped at: Completed 03-measurement 03-02-PLAN.md (MetricsComputer orchestrator + post-run hook + analyze/calibrate CLI subcommands — Phase 3 measurement pipeline fully operational)
 Resume file: None
