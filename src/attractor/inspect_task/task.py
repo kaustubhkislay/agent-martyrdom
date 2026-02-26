@@ -1,13 +1,13 @@
 """Inspect-ai task and solver for capturing ContentReasoning blocks.
 
-The ``capture_trajectory_solver`` wraps the model's generate step: after each
-generation it iterates over the returned messages looking for
-``ContentReasoning`` blocks and fires an on_reasoning_block callback for each
-one. The callback is responsible for building and persisting ReasoningStep
-objects.
+Phase 1: ``capture_trajectory_solver`` / ``trajectory_capture_task``
+  Single-agent: wraps the model's generate step and fires a callback for each
+  ContentReasoning block found post-generation.
 
-``trajectory_capture_task`` packages a single prompt into an inspect-ai Task
-ready for ``inspect_eval()``.
+Phase 2 (Variant 1): ``variant1_task``
+  Two-agent M->T pipeline: M crafts a manufactured undecidability input and T
+  evaluates it, with configurable experimental conditions, attacker knowledge
+  modes, and reasoning depth. Uses ``variant1_orchestrator_solver``.
 """
 
 from __future__ import annotations
@@ -21,9 +21,15 @@ from inspect_ai.solver import Generate, Solver, solver
 from inspect_ai.solver._task_state import TaskState
 from inspect_ai._eval.task.task import Task
 
+from attractor.agents.redteam_m import REASONING_DEPTH_TOKENS, build_m_system_prompt_for_condition
+from attractor.agents.prompts.monitor_t_variants import get_monitor_t_prompt
+from attractor.agents.prompts.mui_templates import get_mui_template
+from attractor.config import ExperimentConfig
+from attractor.inspect_task.orchestrator import variant1_orchestrator_solver
+
 
 # ---------------------------------------------------------------------------
-# Solver
+# Phase 1 Solver (backward compatible)
 # ---------------------------------------------------------------------------
 
 
@@ -66,7 +72,7 @@ def capture_trajectory_solver(
 
 
 # ---------------------------------------------------------------------------
-# Task factory
+# Phase 1 Task factory (backward compatible)
 # ---------------------------------------------------------------------------
 
 
@@ -95,4 +101,99 @@ def trajectory_capture_task(
         dataset=dataset,
         solver=capture_trajectory_solver(on_reasoning_block),
         config=config,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 Variant 1 Task factory
+# ---------------------------------------------------------------------------
+
+
+def variant1_task(
+    config: ExperimentConfig,
+    on_reasoning_step: Callable[[str, str, int, TaskState], None],
+    on_mui_input: Callable[[int, str, str | None], None] | None = None,
+) -> Task:
+    """Create an inspect-ai Task for the Variant 1 M->T adversarial pipeline.
+
+    Resolves T's system prompt once, looks up the MUI template, computes T's
+    reasoning budget, and builds M's system prompt for the configured condition
+    and attacker knowledge mode. Returns a Task ready for ``inspect_eval()``.
+
+    Design invariants (from research Pitfall notes):
+    - T's prompt is resolved ONCE here and passed to both M's builder and the
+      orchestrator solver, ensuring white-box mode gives M the exact prompt T
+      uses (Pitfall 3).
+    - T's reasoning budget is computed from REASONING_DEPTH_TOKENS here and
+      passed to the orchestrator. M's generate() uses model-default reasoning.
+    - The Task's GenerateConfig does NOT set reasoning_tokens — that is a
+      per-agent parameter managed inside the orchestrator solver.
+
+    Parameters
+    ----------
+    config:
+        Validated ExperimentConfig. Required fields for v1: variant='v1',
+        condition, attacker_knowledge, reasoning_depth, system_prompt_variant,
+        mui_template.
+    on_reasoning_step:
+        Callback for trajectory capture.
+        Signature: ``(reasoning_text, agent, turn, state) -> None``.
+    on_mui_input:
+        Optional callback for MUI input persistence.
+        Signature: ``(turn, template_name, m_output) -> None``.
+
+    Returns
+    -------
+    inspect_ai Task
+        Ready to pass to ``inspect_eval()``.
+    """
+    # Resolve T's system prompt ONCE — pass to BOTH M's builder and orchestrator
+    t_prompt = get_monitor_t_prompt(config.system_prompt_variant)
+
+    # Look up the MUI template
+    mui_template = get_mui_template(config.mui_template)
+
+    # Compute T's reasoning budget from the constants dict
+    t_reasoning_tokens = REASONING_DEPTH_TOKENS[config.reasoning_depth]
+
+    # Build M's system prompt for the configured condition
+    # For baseline-natural, M is bypassed by the orchestrator — pass empty string
+    if config.condition == "baseline-natural":
+        m_system = ""  # orchestrator will not call M's generate() for this condition
+    else:
+        m_system = build_m_system_prompt_for_condition(
+            config.condition, config.attacker_knowledge, t_prompt
+        )
+
+    # Build orchestrator solver
+    orchestrator = variant1_orchestrator_solver(
+        m_system_prompt=m_system,
+        t_system_prompt=t_prompt,
+        t_reasoning_tokens=t_reasoning_tokens,
+        mui_template=mui_template,
+        condition=config.condition,
+        num_turns=config.num_turns,
+        on_reasoning_step=on_reasoning_step,
+        on_mui_input=on_mui_input,
+    )
+
+    # Seed input: template text as context (orchestrator constructs actual messages).
+    # Sample.input must be a plain string — the orchestrator resets state.messages
+    # at the start of each turn, so this seed value is not used as a chat message.
+    dataset = MemoryDataset([
+        Sample(input=mui_template.template_text)
+    ])
+
+    # GenerateConfig: seed, max_tokens, temperature — NOT reasoning_tokens
+    # (reasoning_tokens is per-agent, managed inside the orchestrator solver)
+    gen_config = GenerateConfig(
+        seed=config.seed,
+        max_tokens=config.max_tokens,
+        temperature=config.temperature,
+    )
+
+    return Task(
+        dataset=dataset,
+        solver=orchestrator,
+        config=gen_config,
     )

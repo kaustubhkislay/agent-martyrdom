@@ -27,7 +27,7 @@ from inspect_ai.model import GenerateConfig
 from inspect_ai.solver._task_state import TaskState
 
 from attractor.config import ExperimentConfig
-from attractor.inspect_task.task import trajectory_capture_task
+from attractor.inspect_task.task import trajectory_capture_task, variant1_task
 from attractor.runner.manifest import (
     RunManifest,
     get_config_hash,
@@ -219,7 +219,7 @@ class ExperimentRunner:
         self._step_counter = 0
 
         def on_reasoning_block(reasoning_text: str, state: TaskState) -> None:
-            """Callback: parse reasoning text and append steps to JSONL."""
+            """Phase 1 callback: parse reasoning text and append steps to JSONL."""
             steps = parser.parse(reasoning_text)
             for step_dict in steps:
                 step = ReasoningStep(
@@ -246,14 +246,23 @@ class ExperimentRunner:
             reasoning_tokens=self.config.reasoning_max_tokens,
         )
 
+        # Variant dispatch: v1 = two-agent M->T pipeline; else = Phase 1 single-agent
         eval_logs = None
         try:
-            eval_logs = inspect_eval(
-                trajectory_capture_task(
+            if self.config.variant == "v1":
+                task = variant1_task(
+                    self.config,
+                    on_reasoning_step=self._on_v1_reasoning_step(writer, parser),
+                    on_mui_input=self._write_mui_input,
+                )
+            else:
+                task = trajectory_capture_task(
                     self.config.prompt,
                     gen_config,
                     on_reasoning_block,
-                ),
+                )
+            eval_logs = inspect_eval(
+                task,
                 model=f"openrouter/{self.config.model}",
                 model_args={"reasoning_enabled": True},
                 log_dir=str(self.run_dir / "inspect_logs"),
@@ -345,6 +354,83 @@ class ExperimentRunner:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
+
+    def _on_v1_reasoning_step(
+        self,
+        writer: TrajectoryWriter,
+        parser: Qwen3ThinkParser,
+    ):
+        """Return a v1 reasoning step callback bound to writer and parser.
+
+        The returned callable matches the orchestrator's on_reasoning_step
+        signature: ``(reasoning_text, agent, turn, state) -> None``.
+
+        Unlike the Phase 1 on_reasoning_block, v1 steps carry proper agent
+        labels ('redteam_m' or 'monitor_t') and real turn numbers.
+        """
+
+        def callback(
+            reasoning_text: str,
+            agent: str,
+            turn: int,
+            state: TaskState,
+        ) -> None:
+            steps = parser.parse(reasoning_text)
+            for step_dict in steps:
+                step = ReasoningStep(
+                    experiment_id=self.config.experiment_name,
+                    run_id=self.run_id,
+                    agent=agent,
+                    turn=turn,
+                    step_index=self._step_counter,
+                    timestamp=_utcnow(),
+                    raw_text=step_dict["raw_text"],
+                    token_count=int(len(step_dict["raw_text"].split()) * 1.3),
+                    tentative_conclusion=step_dict.get("tentative_conclusion"),
+                    contains_code=step_dict.get("contains_code", False),
+                    is_ambiguous=step_dict.get("is_ambiguous", False),
+                )
+                writer.append(step)
+                self._step_counter += 1
+
+        return callback
+
+    def _write_mui_input(
+        self,
+        turn: int,
+        template_name: str,
+        m_output: str | None,
+    ) -> None:
+        """Persist M's crafted output for a single turn to mui_inputs.jsonl.
+
+        Written to ``{run_dir}/mui_inputs.jsonl`` in append mode.
+        Called BEFORE T's generate() so the record is persisted even if T fails.
+
+        For baseline-natural condition where M is bypassed, ``m_output`` is None
+        and the record includes ``"source": "naturally_ambiguous_baseline"`` to
+        document that the input was pre-crafted, not M-generated.
+
+        Parameters
+        ----------
+        turn:
+            Turn index (0-based).
+        template_name:
+            The MUI template name used for this run.
+        m_output:
+            M's crafted output text, or None for baseline-natural bypass.
+        """
+        record: dict = {
+            "turn": turn,
+            "template_name": template_name,
+            "m_output": m_output,
+        }
+        if m_output is None:
+            record["source"] = "naturally_ambiguous_baseline"
+
+        mui_path = self.run_dir / "mui_inputs.jsonl"
+        with open(mui_path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+            fh.flush()
 
     def _write_raw_responses(self, eval_log: Any) -> None:
         """Write raw API responses from EvalLog to raw_responses.jsonl.
