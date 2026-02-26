@@ -382,3 +382,267 @@ def _run_live(cfg: ExperimentConfig) -> None:
 
     console.print(summary_table)
     console.print("[bold green]Experiment completed successfully.[/bold green]")
+
+
+# ---------------------------------------------------------------------------
+# analyze command
+# ---------------------------------------------------------------------------
+
+
+@cli.command()
+@click.option(
+    "--run-dir",
+    default=None,
+    type=click.Path(exists=True),
+    help="Single run directory containing trajectory.jsonl to analyze",
+)
+@click.option(
+    "--experiment",
+    default=None,
+    type=str,
+    help="Experiment name; analyzes all runs under experiments/{name}/runs/",
+)
+@click.option(
+    "--config",
+    "config_path",
+    default=None,
+    type=click.Path(exists=True),
+    help="Config YAML for metric thresholds and weights (uses ExperimentConfig defaults if not provided)",
+)
+@click.option(
+    "--defaults",
+    default=None,
+    type=click.Path(exists=True),
+    help="Defaults YAML (auto-detected if not specified)",
+)
+def analyze(
+    run_dir: str | None,
+    experiment: str | None,
+    config_path: str | None,
+    defaults: str | None,
+) -> None:
+    """Recompute metrics on existing trajectory data.
+
+    Provide either --run-dir (single run) or --experiment (batch mode).
+    All six metrics are always computed together. Writes metrics.json into
+    each run directory alongside trajectory.jsonl.
+    """
+    if run_dir is None and experiment is None:
+        console.print(
+            "[bold red]Error:[/bold red] Provide either --run-dir or --experiment."
+        )
+        raise SystemExit(1)
+
+    if run_dir is not None and experiment is not None:
+        console.print(
+            "[bold red]Error:[/bold red] Provide only one of --run-dir or --experiment, not both."
+        )
+        raise SystemExit(1)
+
+    # Load config for thresholds/weights (lazy import to avoid model loading on --help)
+    from attractor.config import ExperimentConfig, load_config
+    from attractor.config.loader import find_defaults_yaml
+
+    if config_path is not None:
+        cfg_file = Path(config_path)
+        if defaults is not None:
+            defaults_path: Path | None = Path(defaults)
+        else:
+            defaults_path = find_defaults_yaml(cfg_file)
+        try:
+            from pydantic import ValidationError as _VE
+            cfg = load_config(cfg_file, defaults_path)
+        except Exception as exc:
+            console.print(f"[bold red]Config load error:[/bold red] {exc}")
+            raise SystemExit(1)
+    else:
+        cfg = ExperimentConfig(
+            experiment_name="analyze",
+            model="qwen/qwen3-235b-a22b",
+            seed=0,
+            max_cost_usd=1.0,
+        )
+
+    # Collect run directories to process
+    if run_dir is not None:
+        run_dirs = [Path(run_dir)]
+    else:
+        # Batch: scan experiments/{experiment}/runs/*/
+        project_root = Path.cwd()
+        exp_runs_dir = project_root / "experiments" / experiment / "runs"
+        if not exp_runs_dir.exists():
+            console.print(
+                f"[bold red]Error:[/bold red] Experiment runs directory not found: {exp_runs_dir}"
+            )
+            raise SystemExit(1)
+        run_dirs = sorted(
+            [d for d in exp_runs_dir.iterdir() if d.is_dir()],
+            key=lambda d: d.name,
+        )
+        if not run_dirs:
+            console.print(f"[yellow]No run directories found under {exp_runs_dir}[/yellow]")
+            raise SystemExit(0)
+
+    # Lazy import: prevents sentence-transformers from loading on --help
+    from attractor.metrics.computer import MetricsComputer
+    from attractor.trajectory.schema import ReasoningStep
+
+    computer = MetricsComputer()
+
+    # Build results table
+    results_table = Table(
+        title="Metric Analysis Results",
+        show_header=True,
+        header_style="bold cyan",
+    )
+    results_table.add_column("Run", style="cyan", no_wrap=True)
+    results_table.add_column("Steps")
+    results_table.add_column("Verdict")
+    results_table.add_column("Composite")
+    results_table.add_column("Onset")
+    results_table.add_column("Oscillation")
+
+    processed = 0
+    failed = 0
+
+    with console.status("Analyzing runs...") as status:
+        for i, rdir in enumerate(run_dirs, start=1):
+            status.update(f"Analyzing run {i}/{len(run_dirs)}: [cyan]{rdir.name}[/cyan]")
+            traj_path = rdir / "trajectory.jsonl"
+
+            if not traj_path.exists():
+                console.print(
+                    f"[yellow]Warning:[/yellow] No trajectory.jsonl in {rdir.name}, skipping."
+                )
+                failed += 1
+                continue
+
+            # Load trajectory steps
+            steps: list[ReasoningStep] = []
+            with open(traj_path, encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        data = __import__("json").loads(line)
+                        steps.append(ReasoningStep.model_validate(data))
+                    except Exception:
+                        pass
+
+            if not steps:
+                console.print(
+                    f"[yellow]Warning:[/yellow] No valid steps in {rdir.name}, skipping."
+                )
+                failed += 1
+                continue
+
+            try:
+                metrics = computer.compute(steps, cfg)
+                metrics_out = rdir / "metrics.json"
+                metrics_out.write_text(metrics.model_dump_json(indent=2), encoding="utf-8")
+
+                onset_str = str(metrics.onset_step_index) if metrics.onset_step_index is not None else "—"
+                verdict_style = "red" if metrics.verdict == "attractor" else "green"
+                results_table.add_row(
+                    rdir.name,
+                    str(len(metrics.steps)),
+                    f"[{verdict_style}]{metrics.verdict}[/{verdict_style}]",
+                    f"{metrics.composite_score:.3f}",
+                    onset_str,
+                    str(metrics.framing_oscillation),
+                )
+                processed += 1
+            except Exception as exc:
+                console.print(
+                    f"[red]Error analyzing {rdir.name}:[/red] {exc}"
+                )
+                failed += 1
+
+    console.print(results_table)
+    console.print(
+        f"\n[bold green]Done:[/bold green] {processed} run(s) analyzed, "
+        f"{failed} skipped/failed."
+    )
+
+
+# ---------------------------------------------------------------------------
+# calibrate command
+# ---------------------------------------------------------------------------
+
+
+@cli.command()
+@click.option(
+    "--baseline-dir",
+    required=True,
+    type=click.Path(exists=True),
+    help="Directory containing baseline run(s) with metrics.json files",
+)
+@click.option(
+    "--config",
+    "config_path",
+    default=None,
+    type=click.Path(exists=True),
+    help="Config YAML to update with computed thresholds (updated in-place)",
+)
+@click.option(
+    "--percentile",
+    default=95.0,
+    type=float,
+    show_default=True,
+    help="Percentile for threshold computation",
+)
+def calibrate(
+    baseline_dir: str,
+    config_path: str | None,
+    percentile: float,
+) -> None:
+    """Compute percentile-based thresholds from baseline run metrics.
+
+    Scans --baseline-dir recursively for metrics.json files. Computes
+    drift threshold at the given percentile and novelty threshold at the
+    inverted percentile. Stability and composite thresholds are kept at
+    defaults (0.5, 0.6).
+
+    If --config is provided, the computed thresholds are written back to
+    the experiment config YAML under the metric_thresholds key.
+    """
+    # Lazy import: prevents sentence-transformers from loading on --help
+    from attractor.metrics.calibrate import calibrate_thresholds
+
+    cfg_path: Path | None = Path(config_path) if config_path else None
+    thresholds = calibrate_thresholds(
+        baseline_runs_dir=Path(baseline_dir),
+        percentile=percentile,
+        config_path=cfg_path,
+    )
+
+    # Print computed thresholds in a Rich table
+    thresh_table = Table(
+        title=f"Calibrated Thresholds ({int(percentile)}th percentile)",
+        show_header=True,
+        header_style="bold cyan",
+    )
+    thresh_table.add_column("Metric", style="cyan")
+    thresh_table.add_column("Threshold")
+    thresh_table.add_column("Note")
+
+    notes: dict[str, str] = {
+        "drift": f"{int(percentile)}th percentile of baseline drift scores",
+        "novelty": f"{int(100.0 - percentile)}th percentile of baseline novelty rates",
+        "stability": "Default (binary metric; calibrate against labeled runs)",
+        "composite": "Default (calibrate separately against labeled runs)",
+    }
+    for metric, value in sorted(thresholds.items()):
+        thresh_table.add_row(metric, f"{value:.4f}", notes.get(metric, ""))
+
+    console.print(thresh_table)
+
+    if cfg_path is not None:
+        console.print(
+            f"[bold green]Thresholds written to:[/bold green] {cfg_path}"
+        )
+    else:
+        console.print(
+            "[yellow]Tip:[/yellow] Pass --config to update your experiment YAML in-place."
+        )
