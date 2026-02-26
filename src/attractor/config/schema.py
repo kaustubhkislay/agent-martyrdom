@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ExperimentConfig(BaseModel):
@@ -61,6 +61,28 @@ class ExperimentConfig(BaseModel):
 
     temperature: float = 0.0
     """Generation temperature. 0.0 for reproducibility."""
+
+    # --- Phase 3: Measurement fields ---
+    metric_thresholds: dict[str, float] = Field(
+        default_factory=lambda: {
+            "drift": 0.4,
+            "stability": 0.5,
+            "novelty": 0.3,
+            "composite": 0.6,
+        },
+        description="Per-metric classification thresholds. Updated by calibrate command.",
+    )
+    """Per-metric thresholds controlling the attractor classifier verdict."""
+
+    metric_weights: dict[str, float] = Field(
+        default_factory=lambda: {
+            "drift": 1.0,
+            "stability": 1.0,
+            "novelty": 1.0,
+        },
+        description="Weights for composite score. Default equal weights per user decision.",
+    )
+    """Weights for the composite attractor score. Equal weights by default."""
 
     # --- Field validators ---
 
