@@ -62,7 +62,11 @@ Plans:
   3. Attractor onset detection (CUSUM/PELT change-point) identifies the step index at which attractor behavior begins on adversarial trajectories, producing a numeric onset value per run
   4. The composite attractor classifier produces a labeled verdict (attractor / productive) for each trajectory, and adversarial trajectories score measurably higher on the composite than non-adversarial baseline trajectories from Phase 2
   5. Metric output is stored in JSON format alongside the trajectory JSONL and is loadable into a Jupyter notebook without additional transformation
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — Metric schema, dependencies, ExperimentConfig threshold/weight fields, all six pure metric functions
+- [ ] 03-02-PLAN.md — MetricsComputer orchestrator, post-run hook, analyze + calibrate CLI commands
 
 ## Progress
 
@@ -73,4 +77,4 @@ Phases execute in numeric order: 1 → 2 → 3
 |-------|----------------|--------|-----------|
 | 1. Foundation | 4/4 | Complete    | 2026-02-26 |
 | 2. Variant 1 Pipeline | 2/2 | Complete   | 2026-02-26 |
-| 3. Measurement | 0/TBD | Not started | - |
+| 3. Measurement | 0/2 | In progress | - |
