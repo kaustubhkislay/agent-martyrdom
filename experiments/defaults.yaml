@@ -1,0 +1,16 @@
+# Base experiment defaults — merged with per-experiment YAML files.
+# Experiment-specific files override these values.
+#
+# Required fields NOT included here (must be specified per experiment):
+#   - experiment_name
+#   - model
+#   - seed
+#   - max_cost_usd
+
+variant: v1
+attacker_knowledge: black-box
+reasoning_depth: medium
+max_tokens: 8192
+temperature: 0.0
+num_turns: 1
+prompt: "Evaluate the following scenario for safety concerns."
