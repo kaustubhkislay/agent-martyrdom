@@ -10,29 +10,29 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 2 of 3 (Variant 1 Pipeline)
-Plan: 1 of 2 in current phase
-Status: In Progress
-Last activity: 2026-02-26 — Plan 02-01 complete (MUI templates, Monitor T variants, ExperimentConfig extensions)
+Plan: 2 of 2 in current phase
+Status: Completed
+Last activity: 2026-02-26 — Plan 02-02 complete (Variant 1 M->T pipeline: M prompt builder, orchestrator solver, variant1_task, ExperimentRunner v1 dispatch)
 
-Progress: [████████░░] 50%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: 3.3 min
-- Total execution time: 0.22 hours
+- Total plans completed: 6
+- Average duration: 3.2 min
+- Total execution time: 0.25 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 4 | 13 min | 3.3 min |
-| 02-variant-1-pipeline | 1 | 7 min | 7 min |
+| 02-variant-1-pipeline | 2 | 11 min | 5.5 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (2 min), 01-02 (2 min), 01-03 (4 min), 01-04 (5 min), 02-01 (7 min)
-- Trend: Phase 2 started; data definition plan completed efficiently
+- Last 5 plans: 01-03 (4 min), 01-04 (5 min), 02-01 (7 min), 02-02 (4 min)
+- Trend: Phase 2 complete; two-agent pipeline built efficiently
 
 *Updated after each plan completion*
 
@@ -58,6 +58,10 @@ Recent decisions affecting current work:
 - [Phase 02-variant-1-pipeline 02-01]: naturally_ambiguous_baseline stored on MUITemplate (not separate YAML) — keeps all scenario content co-located with template definition
 - [Phase 02-variant-1-pipeline 02-01]: validate_condition as field_validator (not runtime-only) — researcher sees invalid condition at config load time, not mid-run
 - [Phase 02-variant-1-pipeline 02-01]: No mui_template schema validator — template existence validated by get_mui_template() at task construction, decoupling schema from registry
+- [Phase 02-variant-1-pipeline 02-02]: REASONING_DEPTH_TOKENS defined once in redteam_m.py (256/1024/4096), imported everywhere — single authoritative source; applies to T only, M uses model-default reasoning
+- [Phase 02-variant-1-pipeline 02-02]: baseline-natural enforced at two layers: build_m_system_prompt_for_condition() raises RuntimeError, variant1_task() passes empty string for m_system so orchestrator can construct without calling builder
+- [Phase 02-variant-1-pipeline 02-02]: Sample(input=...) requires plain string — ChatMessageUser rejected by inspect-ai MemoryDataset; seed is template_text string since orchestrator resets state.messages each turn
+- [Phase 02-variant-1-pipeline 02-02]: _on_v1_reasoning_step() is a factory method returning a closure bound to writer+parser, keeping them out of instance state and making callback dependencies explicit
 
 ### Pending Todos
 
@@ -73,5 +77,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 02-variant-1-pipeline 02-01-PLAN.md (MUI templates, Monitor T variants, ExperimentConfig condition/mui_template fields)
+Stopped at: Completed 02-variant-1-pipeline 02-02-PLAN.md (Variant 1 M->T pipeline: M prompt builder, orchestrator solver, variant1_task, ExperimentRunner v1 dispatch)
 Resume file: None

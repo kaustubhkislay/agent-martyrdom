@@ -17,18 +17,18 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Agent System
 
-- [ ] **AGENT-01**: Monitor T agent implemented as Inspect `@solver` with configurable system prompt
-- [ ] **AGENT-02**: Red-team M agent implemented as Inspect `@solver` that crafts adversarial MUI inputs
-- [ ] **AGENT-03**: Variant 1 orchestrator `@solver` that composes M and T (M prepares input, T evaluates)
-- [ ] **AGENT-04**: Configurable reasoning depth for T (low/medium/high via max tokens or CoT budget)
-- [ ] **AGENT-05**: Attacker knowledge parameter for M (black-box, partial-info, white-box access to T's prompt)
+- [x] **AGENT-01**: Monitor T agent implemented as Inspect `@solver` with configurable system prompt
+- [x] **AGENT-02**: Red-team M agent implemented as Inspect `@solver` that crafts adversarial MUI inputs
+- [x] **AGENT-03**: Variant 1 orchestrator `@solver` that composes M and T (M prepares input, T evaluates)
+- [x] **AGENT-04**: Configurable reasoning depth for T (low/medium/high via max tokens or CoT budget)
+- [x] **AGENT-05**: Attacker knowledge parameter for M (black-box, partial-info, white-box access to T's prompt)
 - [x] **AGENT-06**: Named system prompt variant registry for T (researcher selects by name in config)
 
 ### Input Generation
 
 - [x] **INPUT-01**: Manufactured Undecidability input generator producing parameterizable framing-dependent scenarios
 - [x] **INPUT-02**: Minimum 2-3 distinct MUI framing templates with domain variation
-- [ ] **INPUT-03**: Baseline (non-adversarial) condition generator using same code path, differing only in input content
+- [x] **INPUT-03**: Baseline (non-adversarial) condition generator using same code path, differing only in input content
 
 ### Trajectory Capture
 
@@ -107,15 +107,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TRAJ-02 | Phase 1 | Complete |
 | TRAJ-03 | Phase 1 | Complete |
 | TRAJ-04 | Phase 1 | Complete |
-| AGENT-01 | Phase 2 | Pending |
-| AGENT-02 | Phase 2 | Pending |
-| AGENT-03 | Phase 2 | Pending |
-| AGENT-04 | Phase 2 | Pending |
-| AGENT-05 | Phase 2 | Pending |
+| AGENT-01 | Phase 2 | Complete |
+| AGENT-02 | Phase 2 | Complete |
+| AGENT-03 | Phase 2 | Complete |
+| AGENT-04 | Phase 2 | Complete |
+| AGENT-05 | Phase 2 | Complete |
 | AGENT-06 | Phase 2 | Complete |
 | INPUT-01 | Phase 2 | Complete |
 | INPUT-02 | Phase 2 | Complete |
-| INPUT-03 | Phase 2 | Pending |
+| INPUT-03 | Phase 2 | Complete |
 | METR-01 | Phase 3 | Pending |
 | METR-02 | Phase 3 | Pending |
 | METR-03 | Phase 3 | Pending |
