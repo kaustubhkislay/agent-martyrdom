@@ -338,6 +338,31 @@ class ExperimentRunner:
         self._write_raw_responses(eval_log)
         writer.close()
 
+        # ------------------------------------------------------------------
+        # Post-run metric computation
+        # Wrapped in try/except: metric failure must never fail the run.
+        # Experiment data is more important than derived metrics.
+        # Metrics can be recomputed via `python -m attractor analyze`.
+        # ------------------------------------------------------------------
+        try:
+            trajectory_steps = self._load_trajectory_steps(trajectory_path)
+            if trajectory_steps:
+                from attractor.metrics.computer import MetricsComputer  # lazy: avoids 1-3s load on startup
+                computer = MetricsComputer()
+                metrics = computer.compute(trajectory_steps, self.config)
+                metrics_path = self.run_dir / "metrics.json"
+                metrics_path.write_text(metrics.model_dump_json(indent=2), encoding="utf-8")
+                self._manifest.metrics_json_path = "metrics.json"
+                logger.info("Post-run metrics written to %s", metrics_path)
+        except Exception as exc:
+            logger.warning(
+                "Post-run metric computation failed for run %s: %s — "
+                "run data is intact; recompute via 'python -m attractor analyze --run-dir %s'",
+                self.run_id,
+                exc,
+                self.run_dir,
+            )
+
         # Finalize manifest
         self._manifest.status = "completed"
         self._manifest.completed_at = _utcnow()
@@ -431,6 +456,45 @@ class ExperimentRunner:
         with open(mui_path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
             fh.flush()
+
+    def _load_trajectory_steps(self, trajectory_path: Path) -> list[ReasoningStep]:
+        """Read trajectory.jsonl and return all ReasoningStep objects.
+
+        Each line in the file is a JSON object that validates as a
+        ReasoningStep. Malformed lines are logged and skipped.
+
+        Args:
+            trajectory_path: Path to the trajectory.jsonl file.
+
+        Returns:
+            List of ReasoningStep objects. Empty list if file does not exist
+            or has no valid lines.
+        """
+        steps: list[ReasoningStep] = []
+        if not trajectory_path.exists():
+            logger.warning(
+                "_load_trajectory_steps: %s does not exist", trajectory_path
+            )
+            return steps
+
+        with open(trajectory_path, encoding="utf-8") as fh:
+            for line_num, raw_line in enumerate(fh, start=1):
+                raw_line = raw_line.strip()
+                if not raw_line:
+                    continue
+                try:
+                    data = json.loads(raw_line)
+                    step = ReasoningStep.model_validate(data)
+                    steps.append(step)
+                except Exception as exc:
+                    logger.warning(
+                        "_load_trajectory_steps: skipping malformed line %d in %s: %s",
+                        line_num,
+                        trajectory_path,
+                        exc,
+                    )
+
+        return steps
 
     def _write_raw_responses(self, eval_log: Any) -> None:
         """Write raw API responses from EvalLog to raw_responses.jsonl.

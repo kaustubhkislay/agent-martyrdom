@@ -61,6 +61,9 @@ class RunManifest(BaseModel):
     raw_responses_jsonl_path: str
     """Relative path to raw_responses.jsonl within run dir."""
 
+    metrics_json_path: str | None = None
+    """Relative path to metrics.json within run dir. None if not yet computed."""
+
     # Run status and outcome
     status: str = "running"
     """One of: running | completed | budget_exceeded | error."""
