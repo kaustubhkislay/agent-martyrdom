@@ -12,8 +12,8 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **INFRA-01**: Researcher can define experiment configuration in YAML (model, seed, variant, reasoning depth, attacker knowledge)
 - [x] **INFRA-02**: All randomness sources are seeded from a single config seed for full reproducibility
 - [ ] **INFRA-03**: Researcher can run experiments from CLI (`python -m attractor run --config experiment.yaml`)
-- [ ] **INFRA-04**: Each run automatically captures metadata (date, git hash, model version, config hash, API params)
-- [ ] **INFRA-05**: OpenRouter client with retry/backoff and `--max-cost-usd` budget cap per run
+- [x] **INFRA-04**: Each run automatically captures metadata (date, git hash, model version, config hash, API params)
+- [x] **INFRA-05**: OpenRouter client with retry/backoff and `--max-cost-usd` budget cap per run
 
 ### Agent System
 
@@ -34,7 +34,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **TRAJ-01**: Full chain-of-thought reasoning trajectory captured per agent per step in structured Pydantic schema
 - [x] **TRAJ-02**: Qwen 3 think blocks parsed into discrete reasoning step objects (not text blobs)
-- [ ] **TRAJ-03**: Trajectories stored in both Inspect EvalLog and JSONL format for dual-layer access
+- [x] **TRAJ-03**: Trajectories stored in both Inspect EvalLog and JSONL format for dual-layer access
 - [x] **TRAJ-04**: Each trajectory step timestamped and indexed by experiment/run/agent/turn
 
 ### Metrics & Detection
@@ -101,11 +101,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFRA-01 | Phase 1 | Complete |
 | INFRA-02 | Phase 1 | Complete |
 | INFRA-03 | Phase 1 | Pending |
-| INFRA-04 | Phase 1 | Pending |
-| INFRA-05 | Phase 1 | Pending |
+| INFRA-04 | Phase 1 | Complete |
+| INFRA-05 | Phase 1 | Complete |
 | TRAJ-01 | Phase 1 | Complete |
 | TRAJ-02 | Phase 1 | Complete |
-| TRAJ-03 | Phase 1 | Pending |
+| TRAJ-03 | Phase 1 | Complete |
 | TRAJ-04 | Phase 1 | Complete |
 | AGENT-01 | Phase 2 | Pending |
 | AGENT-02 | Phase 2 | Pending |

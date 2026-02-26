@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 1 of 3 (Foundation)
-Plan: 2 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In Progress
-Last activity: 2026-02-26 — Plan 01-02 complete (trajectory data layer: ReasoningStep schema, Qwen3ThinkParser, TrajectoryWriter)
+Last activity: 2026-02-26 — Plan 01-03 complete (run orchestrator: RunManifest, ExperimentRunner, inspect-ai task/solver, dual-layer storage)
 
-Progress: [████░░░░░░] 20%
+Progress: [██████░░░░] 30%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 2 min
-- Total execution time: 0.07 hours
+- Total plans completed: 3
+- Average duration: 2.7 min
+- Total execution time: 0.13 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 2 | 4 min | 2 min |
+| 01-foundation | 3 | 8 min | 2.7 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (2 min), 01-02 (2 min)
-- Trend: Consistent 2 min/plan
+- Last 5 plans: 01-01 (2 min), 01-02 (2 min), 01-03 (4 min)
+- Trend: Slight increase as plans grow in complexity
 
 *Updated after each plan completion*
 
@@ -48,6 +48,9 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: extra=forbid on ExperimentConfig: unknown YAML keys rejected immediately, not silently ignored
 - [Phase 01-foundation 01-02]: ReasoningParser is a Protocol (not ABC): pluggable without inheritance, runtime isinstance check works
 - [Phase 01-foundation 01-02]: TrajectoryWriter lazy open — file not created until first append(); flush after every line for partial-save safety
+- [Phase 01-foundation]: RunManifest status field: running | completed | budget_exceeded | error — enables programmatic run health checks without parsing logs
+- [Phase 01-foundation]: Pre-run cost estimation using char/4 token approximation: adequate for single-turn Phase 1; prevents most budget overruns before any API spend
+- [Phase 01-foundation]: GenerateConfig.reasoning_tokens field (not reasoning_enabled model_args) controls Qwen3 thinking budget in inspect-ai 0.3.183
 
 ### Pending Todos
 
@@ -63,5 +66,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 01-foundation 01-02-PLAN.md (trajectory data layer: ReasoningStep schema, Qwen3ThinkParser, TrajectoryWriter)
+Stopped at: Completed 01-foundation 01-03-PLAN.md (run orchestrator: RunManifest, ExperimentRunner, inspect-ai task/solver, dual-layer storage)
 Resume file: None
