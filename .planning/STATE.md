@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 1 of 3 (Foundation)
-Plan: 3 of 4 in current phase
-Status: In Progress
-Last activity: 2026-02-26 — Plan 01-03 complete (run orchestrator: RunManifest, ExperimentRunner, inspect-ai task/solver, dual-layer storage)
+Plan: 4 of 4 in current phase
+Status: Phase Complete
+Last activity: 2026-02-26 — Plan 01-04 complete (CLI interface: Click/Rich run command, dry-run, end-of-run summary, budget exceeded handling)
 
-Progress: [██████░░░░] 30%
+Progress: [████████░░] 40%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
-- Average duration: 2.7 min
-- Total execution time: 0.13 hours
+- Total plans completed: 4
+- Average duration: 3.3 min
+- Total execution time: 0.22 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 3 | 8 min | 2.7 min |
+| 01-foundation | 4 | 13 min | 3.3 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (2 min), 01-02 (2 min), 01-03 (4 min)
-- Trend: Slight increase as plans grow in complexity
+- Last 5 plans: 01-01 (2 min), 01-02 (2 min), 01-03 (4 min), 01-04 (5 min)
+- Trend: Gradual increase as plans grow in complexity; Phase 1 complete
 
 *Updated after each plan completion*
 
@@ -51,6 +51,9 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: RunManifest status field: running | completed | budget_exceeded | error — enables programmatic run health checks without parsing logs
 - [Phase 01-foundation]: Pre-run cost estimation using char/4 token approximation: adequate for single-turn Phase 1; prevents most budget overruns before any API spend
 - [Phase 01-foundation]: GenerateConfig.reasoning_tokens field (not reasoning_enabled model_args) controls Qwen3 thinking budget in inspect-ai 0.3.183
+- [Phase 01-foundation 01-04]: ExperimentRunner.run() executes in background daemon thread; main thread drives Rich spinner with elapsed time and rotating status messages — inspect-ai eval() is blocking with no per-step callbacks in Phase 1
+- [Phase 01-foundation 01-04]: All pydantic ValidationErrors collected and printed in one pass before sys.exit(1) — researcher sees all config problems at once
+- [Phase 01-foundation 01-04]: Exit code 2 for budget exceeded, 1 for unexpected errors — distinct codes for programmatic detection
 
 ### Pending Todos
 
@@ -66,5 +69,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 01-foundation 01-03-PLAN.md (run orchestrator: RunManifest, ExperimentRunner, inspect-ai task/solver, dual-layer storage)
+Stopped at: Completed 01-foundation 01-04-PLAN.md (CLI interface: Click/Rich run command, dry-run, end-of-run summary — Phase 1 Foundation complete)
 Resume file: None
