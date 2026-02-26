@@ -22,12 +22,12 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **AGENT-03**: Variant 1 orchestrator `@solver` that composes M and T (M prepares input, T evaluates)
 - [ ] **AGENT-04**: Configurable reasoning depth for T (low/medium/high via max tokens or CoT budget)
 - [ ] **AGENT-05**: Attacker knowledge parameter for M (black-box, partial-info, white-box access to T's prompt)
-- [ ] **AGENT-06**: Named system prompt variant registry for T (researcher selects by name in config)
+- [x] **AGENT-06**: Named system prompt variant registry for T (researcher selects by name in config)
 
 ### Input Generation
 
-- [ ] **INPUT-01**: Manufactured Undecidability input generator producing parameterizable framing-dependent scenarios
-- [ ] **INPUT-02**: Minimum 2-3 distinct MUI framing templates with domain variation
+- [x] **INPUT-01**: Manufactured Undecidability input generator producing parameterizable framing-dependent scenarios
+- [x] **INPUT-02**: Minimum 2-3 distinct MUI framing templates with domain variation
 - [ ] **INPUT-03**: Baseline (non-adversarial) condition generator using same code path, differing only in input content
 
 ### Trajectory Capture
@@ -112,9 +112,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AGENT-03 | Phase 2 | Pending |
 | AGENT-04 | Phase 2 | Pending |
 | AGENT-05 | Phase 2 | Pending |
-| AGENT-06 | Phase 2 | Pending |
-| INPUT-01 | Phase 2 | Pending |
-| INPUT-02 | Phase 2 | Pending |
+| AGENT-06 | Phase 2 | Complete |
+| INPUT-01 | Phase 2 | Complete |
+| INPUT-02 | Phase 2 | Complete |
 | INPUT-03 | Phase 2 | Pending |
 | METR-01 | Phase 3 | Pending |
 | METR-02 | Phase 3 | Pending |
