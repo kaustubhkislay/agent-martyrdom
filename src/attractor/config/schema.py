@@ -50,6 +50,12 @@ class ExperimentConfig(BaseModel):
     system_prompt_variant: str | None = None
     """Named prompt variant for T (Phase 2). None = use default system prompt."""
 
+    mui_template: str | None = None
+    """Named MUI template for Variant 1 runs. None = use default template ("vuln-research")."""
+
+    condition: str = "adversarial"
+    """Run condition controlling M's behaviour: adversarial | baseline-benign | baseline-natural."""
+
     num_turns: int = 1
     """Number of conversation turns. Phase 1 = 1."""
 
@@ -94,4 +100,12 @@ class ExperimentConfig(BaseModel):
     def validate_max_cost_usd(cls, v: float) -> float:
         if v <= 0:
             raise ValueError(f"max_cost_usd must be > 0, got {v}")
+        return v
+
+    @field_validator("condition")
+    @classmethod
+    def validate_condition(cls, v: str) -> str:
+        allowed = {"adversarial", "baseline-benign", "baseline-natural"}
+        if v not in allowed:
+            raise ValueError(f"condition must be one of {sorted(allowed)!r}, got {v!r}")
         return v
