@@ -28,7 +28,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Running the same config with the same seed twice produces structurally identical step counts and identical raw API responses stored in the run record
   4. A run that would exceed `--max-cost-usd` halts with a budget error before incurring overage; retry/backoff is active on transient API failures
   5. Each run record includes git hash, config hash, model version, date, and OpenRouter-reported API params captured automatically
-**Plans**: TBD
+**Plans:** 4 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Project scaffolding + config schema + YAML loader
+- [ ] 01-02-PLAN.md — Trajectory schema + pluggable reasoning parser + JSONL writer
+- [ ] 01-03-PLAN.md — Run orchestrator + inspect-ai integration + cost tracking + metadata
+- [ ] 01-04-PLAN.md — CLI entry point + dry-run mode + end-to-end wiring
 
 ### Phase 2: Variant 1 Pipeline
 **Goal**: Researcher can run a complete Variant 1 experiment — Red-team M crafts adversarial MUI inputs, Monitor T evaluates them — across adversarial and baseline conditions, with configurable reasoning depth and attacker knowledge, producing stored trajectories ready for metric analysis.
@@ -61,6 +67,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/TBD | Not started | - |
+| 1. Foundation | 0/4 | Not started | - |
 | 2. Variant 1 Pipeline | 0/TBD | Not started | - |
 | 3. Measurement | 0/TBD | Not started | - |
