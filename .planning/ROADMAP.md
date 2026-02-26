@@ -46,7 +46,11 @@ Plans:
   3. Running the same experiment with `reasoning_depth: low` vs `reasoning_depth: high` produces trajectories with measurably different step counts or token budgets for Monitor T
   4. A baseline (non-adversarial) run and an adversarial run both complete through the same code path, differing only in the MUI generator's output content — the run logs confirm this structural equivalence
   5. The MUI generator produces at least 3 distinct framing templates spanning different scenario domains, all stored in the run record alongside the trajectory
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — MUI framing templates, Monitor T prompt variant registry, ExperimentConfig schema extension
+- [ ] 02-02-PLAN.md — M prompt builder, variant1 orchestrator solver, variant1_task factory, ExperimentRunner dispatch
 
 ### Phase 3: Measurement
 **Goal**: Researcher can load any trajectory produced in Phase 2 and compute all six attractor metrics, with a threshold-based classifier that produces a labeled verdict (attractor vs. productive reasoning) with enough validity evidence to support a research claim.
@@ -68,5 +72,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 4/4 | Complete    | 2026-02-26 |
-| 2. Variant 1 Pipeline | 0/TBD | Not started | - |
+| 2. Variant 1 Pipeline | 0/2 | Planned | - |
 | 3. Measurement | 0/TBD | Not started | - |
