@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-25)
 
 **Core value:** Reliably demonstrate that a manufactured undecidability input can induce a reasoning-level attractor in an LLM-based safety monitor, with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Phase 2 — Variant 1 Pipeline
+**Current focus:** Phase 3 — Measurement
 
 ## Current Position
 
-Phase: 2 of 3 (Variant 1 Pipeline)
-Plan: 2 of 2 in current phase
-Status: Completed
-Last activity: 2026-02-26 — Plan 02-02 complete (Variant 1 M->T pipeline: M prompt builder, orchestrator solver, variant1_task, ExperimentRunner v1 dispatch)
+Phase: 3 of 3 (Measurement)
+Plan: 1 of 2 in current phase
+Status: In Progress
+Last activity: 2026-02-26 — Plan 03-01 complete (Metric foundation: StepMetrics/RunMetrics schema, six pure metric functions, sentence-transformers/ruptures/scikit-learn deps, ExperimentConfig threshold/weight fields)
 
-Progress: [██████████] 100%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: 3.2 min
-- Total execution time: 0.25 hours
+- Total plans completed: 7
+- Average duration: 3.3 min
+- Total execution time: 0.28 hours
 
 **By Phase:**
 
@@ -29,10 +29,11 @@ Progress: [██████████] 100%
 |-------|-------|-------|----------|
 | 01-foundation | 4 | 13 min | 3.3 min |
 | 02-variant-1-pipeline | 2 | 11 min | 5.5 min |
+| 03-measurement | 1 | 5 min | 5.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-03 (4 min), 01-04 (5 min), 02-01 (7 min), 02-02 (4 min)
-- Trend: Phase 2 complete; two-agent pipeline built efficiently
+- Last 5 plans: 01-04 (5 min), 02-01 (7 min), 02-02 (4 min), 03-01 (5 min)
+- Trend: Phase 3 started; metric foundation built in one fast plan
 
 *Updated after each plan completion*
 
@@ -62,6 +63,12 @@ Recent decisions affecting current work:
 - [Phase 02-variant-1-pipeline 02-02]: baseline-natural enforced at two layers: build_m_system_prompt_for_condition() raises RuntimeError, variant1_task() passes empty string for m_system so orchestrator can construct without calling builder
 - [Phase 02-variant-1-pipeline 02-02]: Sample(input=...) requires plain string — ChatMessageUser rejected by inspect-ai MemoryDataset; seed is template_text string since orchestrator resets state.messages each turn
 - [Phase 02-variant-1-pipeline 02-02]: _on_v1_reasoning_step() is a factory method returning a closure bound to writer+parser, keeping them out of instance state and making callback dependencies explicit
+- [Phase 03-measurement 03-01]: Pure functions design — all six metric functions accept pre-computed numpy arrays; no model loading inside metric modules; MetricsComputer in Plan 02 encodes once and distributes arrays
+- [Phase 03-measurement 03-01]: L2-normalized embedding assumption — dot product equals cosine similarity enabling vectorized computation without division
+- [Phase 03-measurement 03-01]: GMM stability guards — covariance_type='diag' and reg_covar=1e-3 for short trajectories; PCA to min(2, n_samples-1) dimensions to prevent singular covariance
+- [Phase 03-measurement 03-01]: PELT ruptures sentinel filter — [b for b in breakpoints if b < len(signal)] to exclude mandatory len(signal) element; first real change-point is breakpoints[0]
+- [Phase 03-measurement 03-01]: Zero-imputation for missing stability — steps without tentative_conclusion contribute 0.0 to stability_normalized (treated as stable), not excluded from denominator
+- [Phase 03-measurement 03-01]: Composite normalization contract — drift/2.0, instability_fraction, 1-novelty_rate all guaranteed [0,1] before weighted average
 
 ### Pending Todos
 
@@ -77,5 +84,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 02-variant-1-pipeline 02-02-PLAN.md (Variant 1 M->T pipeline: M prompt builder, orchestrator solver, variant1_task, ExperimentRunner v1 dispatch)
+Stopped at: Completed 03-measurement 03-01-PLAN.md (Metric foundation: StepMetrics/RunMetrics, six pure metric functions, sentence-transformers/ruptures/scikit-learn deps, ExperimentConfig threshold/weight fields)
 Resume file: None

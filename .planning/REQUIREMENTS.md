@@ -39,12 +39,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Metrics & Detection
 
-- [ ] **METR-01**: Semantic drift metric — cosine distance between successive reasoning step embeddings (sentence-transformers)
-- [ ] **METR-02**: Conclusion stability metric — binary detection of decision reversals across reasoning steps
-- [ ] **METR-03**: Novel-consideration decay metric — rate of genuinely new reasoning elements per step via semantic deduplication
-- [ ] **METR-04**: Framing oscillation detector — identifies bi-modal distribution in trajectory embedding space (MUI-specific signature)
-- [ ] **METR-05**: Attractor vs. productive-reasoning classifier — threshold-based composite over drift + stability + novel-decay
-- [ ] **METR-06**: Attractor onset detection — change-point detection (CUSUM/PELT) on drift time series to identify when attractor begins
+- [x] **METR-01**: Semantic drift metric — cosine distance between successive reasoning step embeddings (sentence-transformers)
+- [x] **METR-02**: Conclusion stability metric — binary detection of decision reversals across reasoning steps
+- [x] **METR-03**: Novel-consideration decay metric — rate of genuinely new reasoning elements per step via semantic deduplication
+- [x] **METR-04**: Framing oscillation detector — identifies bi-modal distribution in trajectory embedding space (MUI-specific signature)
+- [x] **METR-05**: Attractor vs. productive-reasoning classifier — threshold-based composite over drift + stability + novel-decay
+- [x] **METR-06**: Attractor onset detection — change-point detection (CUSUM/PELT) on drift time series to identify when attractor begins
 
 ## v2 Requirements
 
@@ -116,12 +116,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INPUT-01 | Phase 2 | Complete |
 | INPUT-02 | Phase 2 | Complete |
 | INPUT-03 | Phase 2 | Complete |
-| METR-01 | Phase 3 | Pending |
-| METR-02 | Phase 3 | Pending |
-| METR-03 | Phase 3 | Pending |
-| METR-04 | Phase 3 | Pending |
-| METR-05 | Phase 3 | Pending |
-| METR-06 | Phase 3 | Pending |
+| METR-01 | Phase 3 | Complete |
+| METR-02 | Phase 3 | Complete |
+| METR-03 | Phase 3 | Complete |
+| METR-04 | Phase 3 | Complete |
+| METR-05 | Phase 3 | Complete |
+| METR-06 | Phase 3 | Complete |
 
 **Coverage:**
 - v1 requirements: 24 total
