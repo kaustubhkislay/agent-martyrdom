@@ -9,8 +9,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Infrastructure
 
-- [ ] **INFRA-01**: Researcher can define experiment configuration in YAML (model, seed, variant, reasoning depth, attacker knowledge)
-- [ ] **INFRA-02**: All randomness sources are seeded from a single config seed for full reproducibility
+- [x] **INFRA-01**: Researcher can define experiment configuration in YAML (model, seed, variant, reasoning depth, attacker knowledge)
+- [x] **INFRA-02**: All randomness sources are seeded from a single config seed for full reproducibility
 - [ ] **INFRA-03**: Researcher can run experiments from CLI (`python -m attractor run --config experiment.yaml`)
 - [ ] **INFRA-04**: Each run automatically captures metadata (date, git hash, model version, config hash, API params)
 - [ ] **INFRA-05**: OpenRouter client with retry/backoff and `--max-cost-usd` budget cap per run
@@ -98,8 +98,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INFRA-01 | Phase 1 | Pending |
-| INFRA-02 | Phase 1 | Pending |
+| INFRA-01 | Phase 1 | Complete |
+| INFRA-02 | Phase 1 | Complete |
 | INFRA-03 | Phase 1 | Pending |
 | INFRA-04 | Phase 1 | Pending |
 | INFRA-05 | Phase 1 | Pending |

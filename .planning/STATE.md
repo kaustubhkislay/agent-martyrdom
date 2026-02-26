@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 1 of 3 (Foundation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-02-25 — Roadmap created; requirements mapped to 3 phases
+Plan: 1 of 4 in current phase
+Status: In Progress
+Last activity: 2026-02-26 — Plan 01-01 complete (project scaffold + config system)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 10%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: —
-- Total execution time: 0 hours
+- Total plans completed: 1
+- Average duration: 2 min
+- Total execution time: 0.03 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01-foundation | 1 | 2 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: —
-- Trend: —
+- Last 5 plans: 01-01 (2 min)
+- Trend: Baseline established
 
 *Updated after each plan completion*
 
@@ -44,6 +44,8 @@ Recent decisions affecting current work:
 
 - [Roadmap]: 3 phases derived (not 5) — v2 requirements (EXPORT, EXPMG, V2, VIZ) are deferred; 24 v1 requirements map cleanly to Foundation → Variant 1 Pipeline → Measurement
 - [Phase 1]: Research flags two CRITICAL unknowns to verify on day one: (1) Inspect multi-agent API surface for current inspect-ai version; (2) Qwen 3 thinking mode parameter passthrough via OpenRouter
+- [Phase 01-foundation]: Full schema from day one: ExperimentConfig includes all Phase 1-3 fields with defaults to avoid schema churn later
+- [Phase 01-foundation]: extra=forbid on ExperimentConfig: unknown YAML keys rejected immediately, not silently ignored
 
 ### Pending Todos
 
@@ -58,6 +60,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-25
-Stopped at: Roadmap created — ready for `/gsd:plan-phase 1`
+Last session: 2026-02-26
+Stopped at: Completed 01-foundation 01-01-PLAN.md (project scaffold + config system)
 Resume file: None
