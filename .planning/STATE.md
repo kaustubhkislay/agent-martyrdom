@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 1 of 3 (Foundation)
-Plan: 1 of 4 in current phase
+Plan: 2 of 4 in current phase
 Status: In Progress
-Last activity: 2026-02-26 — Plan 01-01 complete (project scaffold + config system)
+Last activity: 2026-02-26 — Plan 01-02 complete (trajectory data layer: ReasoningStep schema, Qwen3ThinkParser, TrajectoryWriter)
 
-Progress: [██░░░░░░░░] 10%
+Progress: [████░░░░░░] 20%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
+- Total plans completed: 2
 - Average duration: 2 min
-- Total execution time: 0.03 hours
+- Total execution time: 0.07 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 1 | 2 min | 2 min |
+| 01-foundation | 2 | 4 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (2 min)
-- Trend: Baseline established
+- Last 5 plans: 01-01 (2 min), 01-02 (2 min)
+- Trend: Consistent 2 min/plan
 
 *Updated after each plan completion*
 
@@ -46,6 +46,8 @@ Recent decisions affecting current work:
 - [Phase 1]: Research flags two CRITICAL unknowns to verify on day one: (1) Inspect multi-agent API surface for current inspect-ai version; (2) Qwen 3 thinking mode parameter passthrough via OpenRouter
 - [Phase 01-foundation]: Full schema from day one: ExperimentConfig includes all Phase 1-3 fields with defaults to avoid schema churn later
 - [Phase 01-foundation]: extra=forbid on ExperimentConfig: unknown YAML keys rejected immediately, not silently ignored
+- [Phase 01-foundation 01-02]: ReasoningParser is a Protocol (not ABC): pluggable without inheritance, runtime isinstance check works
+- [Phase 01-foundation 01-02]: TrajectoryWriter lazy open — file not created until first append(); flush after every line for partial-save safety
 
 ### Pending Todos
 
@@ -61,5 +63,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 01-foundation 01-01-PLAN.md (project scaffold + config system)
+Stopped at: Completed 01-foundation 01-02-PLAN.md (trajectory data layer: ReasoningStep schema, Qwen3ThinkParser, TrajectoryWriter)
 Resume file: None

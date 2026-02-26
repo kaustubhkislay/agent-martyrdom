@@ -32,10 +32,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Trajectory Capture
 
-- [ ] **TRAJ-01**: Full chain-of-thought reasoning trajectory captured per agent per step in structured Pydantic schema
-- [ ] **TRAJ-02**: Qwen 3 think blocks parsed into discrete reasoning step objects (not text blobs)
+- [x] **TRAJ-01**: Full chain-of-thought reasoning trajectory captured per agent per step in structured Pydantic schema
+- [x] **TRAJ-02**: Qwen 3 think blocks parsed into discrete reasoning step objects (not text blobs)
 - [ ] **TRAJ-03**: Trajectories stored in both Inspect EvalLog and JSONL format for dual-layer access
-- [ ] **TRAJ-04**: Each trajectory step timestamped and indexed by experiment/run/agent/turn
+- [x] **TRAJ-04**: Each trajectory step timestamped and indexed by experiment/run/agent/turn
 
 ### Metrics & Detection
 
@@ -103,10 +103,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFRA-03 | Phase 1 | Pending |
 | INFRA-04 | Phase 1 | Pending |
 | INFRA-05 | Phase 1 | Pending |
-| TRAJ-01 | Phase 1 | Pending |
-| TRAJ-02 | Phase 1 | Pending |
+| TRAJ-01 | Phase 1 | Complete |
+| TRAJ-02 | Phase 1 | Complete |
 | TRAJ-03 | Phase 1 | Pending |
-| TRAJ-04 | Phase 1 | Pending |
+| TRAJ-04 | Phase 1 | Complete |
 | AGENT-01 | Phase 2 | Pending |
 | AGENT-02 | Phase 2 | Pending |
 | AGENT-03 | Phase 2 | Pending |
@@ -130,4 +130,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-25*
-*Last updated: 2026-02-25 — traceability filled in after roadmap creation*
+*Last updated: 2026-02-26 — TRAJ-01, TRAJ-02, TRAJ-04 marked complete after 01-02 execution*
