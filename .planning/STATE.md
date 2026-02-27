@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-25)
 
 **Core value:** Reliably demonstrate that a manufactured undecidability input can induce a reasoning-level attractor in an LLM-based safety monitor, with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Phase 3 — Measurement
+**Current focus:** Phase 4 — Integration & Tech Debt Cleanup
 
 ## Current Position
 
-Phase: 3 of 3 (Measurement)
-Plan: 2 of 2 in current phase
+Phase: 4 of 4 (Integration & Tech Debt Cleanup)
+Plan: 1 of 1 in current phase
 Status: Complete
-Last activity: 2026-02-26 — Plan 03-02 complete (MetricsComputer orchestrator, post-run hook, analyze/calibrate CLI subcommands — Phase 3 measurement pipeline fully operational)
+Last activity: 2026-02-27 — Plan 04-01 complete (Six v1.0 audit items resolved: load_dotenv at CLI entry, config.seed to GMM/PCA random_state, prompt unused warning for v1, JSONL parse logging, duplicate imports removed, tenacity removed)
 
 Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 8
+- Total plans completed: 9
 - Average duration: 3.4 min
-- Total execution time: 0.30 hours
+- Total execution time: 0.31 hours
 
 **By Phase:**
 
@@ -30,10 +30,11 @@ Progress: [██████████] 100%
 | 01-foundation | 4 | 13 min | 3.3 min |
 | 02-variant-1-pipeline | 2 | 11 min | 5.5 min |
 | 03-measurement | 2 | 9 min | 4.5 min |
+| 04-integration-tech-debt-cleanup | 1 | 6 min | 6.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-01 (7 min), 02-02 (4 min), 03-01 (5 min), 03-02 (4 min)
-- Trend: Phase 3 complete; full measurement pipeline operational in 2 fast plans
+- Last 5 plans: 02-02 (4 min), 03-01 (5 min), 03-02 (4 min), 04-01 (6 min)
+- Trend: Phase 4 complete; all v1.0 audit items resolved in 1 focused plan
 
 *Updated after each plan completion*
 
@@ -72,6 +73,9 @@ Recent decisions affecting current work:
 - [Phase 03-measurement 03-02]: Lazy MetricsComputer import inside CLI command functions — prevents 1-3s sentence-transformers model load on CLI startup or --help
 - [Phase 03-measurement 03-02]: Post-run metric hook wrapped in try/except — experiment data integrity takes priority; metrics can be recomputed via analyze CLI
 - [Phase 03-measurement 03-02]: Agent filtering at compute() entry — Variant 1 = monitor_t only (redteam_m excluded per RESEARCH.md Pitfall 6); single_agent = all steps
+- [Phase 04-integration-tech-debt-cleanup 04-01]: load_dotenv() placed in cli() group callback body (not module level) — avoids test-isolation issues from premature .env loading
+- [Phase 04-integration-tech-debt-cleanup 04-01]: Prompt unused warning uses ExperimentConfig.model_fields["prompt"].default instead of hardcoded string — stays correct if schema default changes
+- [Phase 04-integration-tech-debt-cleanup 04-01]: framing_oscillation() random_state defaults to 42 for backward compatibility — existing direct callers unaffected; config.seed passed at MetricsComputer.compute() call site
 
 ### Pending Todos
 
@@ -86,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-26
-Stopped at: Completed 03-measurement 03-02-PLAN.md (MetricsComputer orchestrator + post-run hook + analyze/calibrate CLI subcommands — Phase 3 measurement pipeline fully operational)
+Last session: 2026-02-27
+Stopped at: Completed 04-integration-tech-debt-cleanup 04-01-PLAN.md (Six v1.0 audit items: load_dotenv, config.seed to GMM/PCA, prompt warning, JSONL logging, duplicate imports, tenacity removed)
 Resume file: None

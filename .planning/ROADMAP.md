@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation** - Experiment infrastructure, trajectory schema, and proven end-to-end stack
 - [x] **Phase 2: Variant 1 Pipeline** - Monitor T, Red-team M, MUI input generator, and Variant 1 orchestrator (completed 2026-02-26)
 - [x] **Phase 3: Measurement** - All six attractor metrics and validated classifier (completed 2026-02-26)
-- [ ] **Phase 4: Integration & Tech Debt Cleanup** - Close 3 integration gaps + 3 tech debt items from milestone audit
+- [x] **Phase 4: Integration & Tech Debt Cleanup** - Close 3 integration gaps + 3 tech debt items from milestone audit (completed 2026-02-27)
 
 ## Phase Details
 
@@ -85,7 +85,7 @@ Plans:
 **Plans:** 1 plan
 
 Plans:
-- [ ] 04-01-PLAN.md — All six integration gaps and tech debt fixes (load_dotenv, random_state propagation, prompt warning, tenacity removal, duplicate import, JSONL warning)
+- [x] 04-01-PLAN.md — All six integration gaps and tech debt fixes (load_dotenv, random_state propagation, prompt warning, tenacity removal, duplicate import, JSONL warning)
 
 ## Progress
 
@@ -97,4 +97,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Foundation | 4/4 | Complete    | 2026-02-26 |
 | 2. Variant 1 Pipeline | 2/2 | Complete   | 2026-02-26 |
 | 3. Measurement | 2/2 | Complete    | 2026-02-26 |
-| 4. Integration & Tech Debt Cleanup | 0/1 | Not Started | — |
+| 4. Integration & Tech Debt Cleanup | 1/1 | Complete    | 2026-02-27 |
