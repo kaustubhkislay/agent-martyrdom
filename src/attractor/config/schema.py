@@ -1,16 +1,20 @@
-"""ExperimentConfig Pydantic v2 schema with full Phase 1-3 fields."""
+"""ExperimentConfig Pydantic v2 schema with full Phase 1-5 fields."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from attractor.agents.v2_package import SubagentRole
 
 
 class ExperimentConfig(BaseModel):
     """Full experiment configuration schema.
 
     Required fields must be specified per experiment.
-    Optional fields have sensible defaults so Phase 1 configs that omit
-    Phase 2/3 fields still validate cleanly.
+    Optional fields have sensible defaults so Phase 1-4 configs that omit
+    Phase 5 V2 fields still validate cleanly.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -84,14 +88,43 @@ class ExperimentConfig(BaseModel):
     )
     """Weights for the composite attractor score. Equal weights by default."""
 
+    # --- Phase 5: V2 fields ---
+
+    m_knowledge_mode: str | None = None
+    """M's prior knowledge mode. Required when variant='v2'.
+    Allowed values: 'from-scratch' | 'seeded' | None (V1 configs).
+    """
+
+    subagent_role: SubagentRole | None = None
+    """Subagent role for V2 runs. Validated against SubagentRole enum.
+    None for V1 configs and control-condition V2 runs that vary role dynamically.
+    """
+
+    budget_cap_per_run: float | None = None
+    """Per-run budget cap for V2 (overrides max_cost_usd when set and variant='v2').
+    Must be > 0 when specified.
+    """
+
+    budget_cap_total: float | None = None
+    """Total experiment budget cap across all runs.
+    Must be > 0 when specified.
+    """
+
     # --- Field validators ---
 
     @field_validator("reasoning_depth")
     @classmethod
     def validate_reasoning_depth(cls, v: str) -> str:
+        # Alias mapping: V2 uses binary labels "shallow"/"deep"
+        # that map to the V1 low/high values (RESEARCH.md Pitfall 1)
+        alias_map = {"shallow": "low", "deep": "high"}
+        if v in alias_map:
+            return alias_map[v]
         allowed = {"low", "medium", "high"}
         if v not in allowed:
-            raise ValueError(f"reasoning_depth must be one of {sorted(allowed)!r}, got {v!r}")
+            raise ValueError(
+                f"reasoning_depth must be one of {sorted(allowed | set(alias_map))!r}, got {v!r}"
+            )
         return v
 
     @field_validator("attacker_knowledge")
@@ -131,3 +164,32 @@ class ExperimentConfig(BaseModel):
         if v not in allowed:
             raise ValueError(f"condition must be one of {sorted(allowed)!r}, got {v!r}")
         return v
+
+    @field_validator("m_knowledge_mode")
+    @classmethod
+    def validate_m_knowledge_mode(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        allowed = {"from-scratch", "seeded"}
+        if v not in allowed:
+            raise ValueError(
+                f"m_knowledge_mode must be one of {sorted(allowed)!r}, got {v!r}"
+            )
+        return v
+
+    @field_validator("budget_cap_per_run", "budget_cap_total")
+    @classmethod
+    def validate_budget_caps(cls, v: float | None) -> float | None:
+        if v is not None and v <= 0:
+            raise ValueError(f"budget cap must be > 0, got {v}")
+        return v
+
+    @model_validator(mode="after")
+    def check_v2_required_fields(self) -> Self:
+        """Enforce V2 cross-field constraint: m_knowledge_mode is required when variant='v2'."""
+        if self.variant == "v2" and self.m_knowledge_mode is None:
+            raise ValueError(
+                "m_knowledge_mode is required when variant='v2'. "
+                "Set m_knowledge_mode to 'from-scratch' or 'seeded'."
+            )
+        return self
