@@ -171,7 +171,7 @@ class MetricsComputer:
         drift_scores = semantic_drift(embeddings)
         stability_flags = conclusion_stability(filtered_steps)
         novelty_rates = novel_consideration_decay(embeddings)
-        osc_flag = framing_oscillation(embeddings)
+        osc_flag = framing_oscillation(embeddings, random_state=config.seed)
         onset_idx = attractor_onset(drift_scores)
         verdict, composite, per_metric = attractor_classifier(
             drift_scores,

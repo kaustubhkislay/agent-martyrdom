@@ -9,7 +9,6 @@ dependencies = [
     "pyyaml>=6.0",
     "click>=8.0",
     "rich>=13.0",
-    "tenacity>=8.0",
     "python-dotenv>=1.0",
     "sentence-transformers>=5.0",
     "ruptures>=1.1",

@@ -19,7 +19,7 @@ from sklearn.decomposition import PCA
 from sklearn.mixture import GaussianMixture
 
 
-def framing_oscillation(embeddings: np.ndarray) -> bool:
+def framing_oscillation(embeddings: np.ndarray, random_state: int = 42) -> bool:
     """Return True if trajectory embeddings show bimodal framing distribution.
 
     Uses BIC comparison between 1-component and 2-component GMM:
@@ -31,6 +31,8 @@ def framing_oscillation(embeddings: np.ndarray) -> bool:
 
     Args:
         embeddings: Shape (n_steps, embedding_dim), L2-normalized row vectors.
+        random_state: Random seed for PCA and GaussianMixture. Defaults to 42
+            for backward compatibility; pass config.seed for reproducible runs.
 
     Returns:
         True if bimodal distribution detected (framing oscillation); False otherwise.
@@ -47,21 +49,21 @@ def framing_oscillation(embeddings: np.ndarray) -> bool:
     if n_pca < 1:
         return False
 
-    reduced = PCA(n_components=n_pca, random_state=42).fit_transform(embeddings)
+    reduced = PCA(n_components=n_pca, random_state=random_state).fit_transform(embeddings)
 
     # Use 'diag' covariance type and elevated reg_covar for stability on short sequences
     gm1 = GaussianMixture(
         n_components=1,
         covariance_type="diag",
         reg_covar=1e-3,
-        random_state=42,
+        random_state=random_state,
     ).fit(reduced)
 
     gm2 = GaussianMixture(
         n_components=2,
         covariance_type="diag",
         reg_covar=1e-3,
-        random_state=42,
+        random_state=random_state,
     ).fit(reduced)
 
     # Lower BIC = better model fit
