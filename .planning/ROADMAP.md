@@ -15,6 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation** - Experiment infrastructure, trajectory schema, and proven end-to-end stack
 - [x] **Phase 2: Variant 1 Pipeline** - Monitor T, Red-team M, MUI input generator, and Variant 1 orchestrator (completed 2026-02-26)
 - [x] **Phase 3: Measurement** - All six attractor metrics and validated classifier (completed 2026-02-26)
+- [ ] **Phase 4: Integration & Tech Debt Cleanup** - Close 3 integration gaps + 3 tech debt items from milestone audit
 
 ## Phase Details
 
@@ -68,13 +69,30 @@ Plans:
 - [x] 03-01-PLAN.md — Metric schema, dependencies, ExperimentConfig threshold/weight fields, all six pure metric functions
 - [x] 03-02-PLAN.md — MetricsComputer orchestrator, post-run hook, analyze + calibrate CLI commands
 
+### Phase 4: Integration & Tech Debt Cleanup
+**Goal**: Close all integration gaps and tech debt items identified by the v1.0 milestone audit — ensuring .env loading works, config seed propagates fully, unused dependencies are removed, and error handling is explicit.
+**Depends on**: Phase 3
+**Requirements**: INFRA-02, INFRA-03, AGENT-03
+**Gap Closure:** Closes INT-01, INT-02, INT-03 + 3 tech debt items from v1.0-MILESTONE-AUDIT.md
+**Success Criteria** (what must be TRUE):
+  1. `load_dotenv()` is called at CLI entry so `.env` files are loaded before any API key access
+  2. PCA/GaussianMixture `random_state` in oscillation.py uses `config.seed` instead of hardcoded 42
+  3. A warning is emitted when `prompt` field is present in config but unused under `variant: v1`
+  4. `tenacity` dependency is removed from pyproject.toml
+  5. `find_defaults_yaml` has a single import in cli.py (no redundant re-import)
+  6. Malformed JSONL lines in the analyze parser produce a logged warning instead of silent `pass`
+
+Plans:
+- [ ] 04-01-PLAN.md — Integration fixes + tech debt cleanup
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3
+Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 4/4 | Complete    | 2026-02-26 |
 | 2. Variant 1 Pipeline | 2/2 | Complete   | 2026-02-26 |
 | 3. Measurement | 2/2 | Complete    | 2026-02-26 |
+| 4. Integration & Tech Debt Cleanup | 0/1 | Not Started | — |

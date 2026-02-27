@@ -99,8 +99,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | INFRA-01 | Phase 1 | Complete |
-| INFRA-02 | Phase 1 | Complete |
-| INFRA-03 | Phase 1 | Complete |
+| INFRA-02 | Phase 1, Phase 4 (INT-02 fix) | Complete |
+| INFRA-03 | Phase 1, Phase 4 (INT-01, INT-03 fix) | Complete |
 | INFRA-04 | Phase 1 | Complete |
 | INFRA-05 | Phase 1 | Complete |
 | TRAJ-01 | Phase 1 | Complete |
@@ -109,7 +109,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TRAJ-04 | Phase 1 | Complete |
 | AGENT-01 | Phase 2 | Complete |
 | AGENT-02 | Phase 2 | Complete |
-| AGENT-03 | Phase 2 | Complete |
+| AGENT-03 | Phase 2, Phase 4 (INT-03 fix) | Complete |
 | AGENT-04 | Phase 2 | Complete |
 | AGENT-05 | Phase 2 | Complete |
 | AGENT-06 | Phase 2 | Complete |
@@ -130,4 +130,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-25*
-*Last updated: 2026-02-26 — INFRA-03 marked complete after 01-04 execution; Phase 1 Foundation all requirements complete*
+*Last updated: 2026-02-26 — Phase 4 gap closure phase added for INT-01/INT-02/INT-03 integration fixes*
