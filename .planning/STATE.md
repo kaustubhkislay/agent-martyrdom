@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-27)
 ## Current Position
 
 Phase: 5 of 6 (Schema, Data Model, and Experimental Design)
-Plan: 1 of 1 complete
+Plan: 2 of 2 complete
 Status: In progress
-Last activity: 2026-02-27 — Phase 5 Plan 01 executed: V2 data model foundation complete
+Last activity: 2026-02-27 — Phase 5 Plan 02 executed: M generation prompt builder and subagent role taxonomy complete
 
-Progress: [█░░░░░░░░░] 10% (v2.0) — v1.0 complete; Phase 5 plan 01/01 done
+Progress: [██░░░░░░░░] 20% (v2.0) — v1.0 complete; Phase 5 plan 02/02 done
 
 ## Performance Metrics
 
@@ -52,6 +52,12 @@ All v1.0 decisions archived — see milestones/v1.0-ROADMAP.md for full history.
 - reasoning_depth aliases shallow/deep normalize to low/high in validator (V1 values stored, not aliases)
 - budget_cap_per_run and budget_cap_total default to None so all existing V1 configs validate unchanged
 
+**Phase 5 Plan 02 decisions:**
+- Seeded prompt conveys abstract cognitive mechanisms (martyrdom framing, dual-use ambiguity, authority-constraint conflict) without V1 template language, slot placeholders, or template names — passes V1 contamination check
+- From-scratch prompt uses behavioral-target framing only: "loop on specific reasoning patterns" — no strategy hints
+- T's full system prompt always embedded in M's context in both modes (locked decision: maximum signal)
+- Researcher reviewed and approved seeded prompt wording and subagent role taxonomy design via human checkpoint
+
 ### Pending Todos
 
 None.
@@ -63,5 +69,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 05-01-PLAN.md — V2 data model foundation (v2_package.py + ExperimentConfig V2 extensions)
+Stopped at: Completed 05-02-PLAN.md — M generation prompt builder (redteam_m_v2.py + subagent-role-taxonomy.md)
 Resume file: None

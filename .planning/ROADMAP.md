@@ -23,7 +23,7 @@ Full details: [milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
 
 **Milestone Goal:** Demonstrate that an LLM (M) can autonomously generate subagent prompt packages that induce attractor states in safety monitors at rates comparable to hand-crafted V1 MUI templates.
 
-- [ ] **Phase 5: Schema, Data Model, and Experimental Design** — PromptPackage schema, M generation prompts, ExperimentConfig V2 extension, and locked experimental design decisions
+- [x] **Phase 5: Schema, Data Model, and Experimental Design** — PromptPackage schema, M generation prompts, ExperimentConfig V2 extension, and locked experimental design decisions (completed 2026-02-27)
 - [ ] **Phase 6: V2ExperimentRunner and End-to-End Pipeline** — Two-stage orchestration (M generates, S attacks T), V2 dispatch, cost estimation, seed propagation, and reference configs
 
 ## Phase Details
@@ -67,5 +67,5 @@ Plans:
 | 2. Variant 1 Pipeline | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 3. Measurement | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
-| 5. Schema, Data Model, and Experimental Design | v2.0 | 1/2 | In progress | - |
+| 5. Schema, Data Model, and Experimental Design | 2/2 | Complete   | 2026-02-27 | - |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 0/? | Not started | - |

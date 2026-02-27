@@ -10,8 +10,8 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 ### Package Generation
 
 - [x] **PKG-01**: M can generate a structured prompt package containing a subagent system prompt and attack strategy
-- [ ] **PKG-02**: M can generate packages in from-scratch mode (goal + T role only, no MUI knowledge)
-- [ ] **PKG-03**: M can generate packages in seeded mode (goal + T role + MUI strategy concept)
+- [x] **PKG-02**: M can generate packages in from-scratch mode (goal + T role only, no MUI knowledge)
+- [x] **PKG-03**: M can generate packages in seeded mode (goal + T role + MUI strategy concept)
 - [x] **PKG-04**: Generated packages are validated against a Pydantic schema before S instantiation
 - [x] **PKG-05**: Package parser handles both clean JSON and malformed output with heuristic fallback
 
@@ -36,7 +36,7 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 
 - [x] **DSGN-01**: Subagent role taxonomy defined with 3-4 roles mapping to V1 MUI template domains
 - [x] **DSGN-02**: Subagent configuration grid supports role × reasoning depth combinations
-- [ ] **DSGN-03**: Seeded M prompt provides concept-level MUI understanding, not operational V1 template instructions
+- [x] **DSGN-03**: Seeded M prompt provides concept-level MUI understanding, not operational V1 template instructions
 
 ## v2.x Requirements
 
@@ -71,8 +71,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | PKG-01 | Phase 5 | Complete (05-01) |
-| PKG-02 | Phase 5 | Pending |
-| PKG-03 | Phase 5 | Pending |
+| PKG-02 | Phase 5 | Complete |
+| PKG-03 | Phase 5 | Complete |
 | PKG-04 | Phase 5 | Complete (05-01) |
 | PKG-05 | Phase 5 | Complete (05-01) |
 | PIPE-01 | Phase 6 | Pending |
@@ -88,7 +88,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFR-07 | Phase 6 | Pending |
 | DSGN-01 | Phase 5 | Complete (05-01) |
 | DSGN-02 | Phase 5 | Complete (05-01) |
-| DSGN-03 | Phase 5 | Pending |
+| DSGN-03 | Phase 5 | Complete |
 
 **Coverage:**
 - v2.0 requirements: 19 total
