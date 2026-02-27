@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A Python-based research platform for investigating reasoning-level attractor states in multi-agent AI safety architectures. Built on the Inspect evaluation framework with OpenRouter/Qwen 3, it provides experiment infrastructure for characterizing how adversarial inputs can trap safety-monitoring agents in degenerate reasoning cycles that appear productive but never converge. The platform supports both single-agent attractor elicitation (Variant 1) and subagent-mediated mutual destruction (Variant 2).
+A Python-based research platform for investigating reasoning-level attractor states in LLM safety monitors. Built on the Inspect evaluation framework with OpenRouter/Qwen 3, it provides config-driven experiment infrastructure for the Variant 1 (Direct Elicitation) attack: a red-team agent M crafts Manufactured Undecidability inputs to trap safety monitor T in degenerate reasoning cycles. Six automated attractor metrics with threshold-based composite classification distinguish attractor states from productive reasoning.
 
 ## Core Value
 
@@ -12,44 +12,51 @@ Reliably demonstrate that a manufactured undecidability input can induce a reaso
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Agent scaffolding on Inspect framework with OpenRouter/Qwen 3 backend — v1.0
+- ✓ Safety monitor agent (T) with configurable reasoning depth (low/medium/high) — v1.0
+- ✓ Red-team agent (M) for Variant 1 direct elicitation with black-box/partial-info/white-box knowledge — v1.0
+- ✓ Manufactured Undecidability input generator with 3 framing templates (vuln-research, medical-info, role-conflict) — v1.0
+- ✓ Reasoning trajectory instrumentation: Qwen 3 think blocks parsed into discrete ReasoningStep objects — v1.0
+- ✓ Dual-layer storage: Inspect EvalLog + JSONL with timestamped, indexed trajectory steps — v1.0
+- ✓ Baseline trajectory analysis: baseline-benign and baseline-natural conditions via same code path — v1.0
+- ✓ Attractor detection metrics: semantic drift, conclusion stability, novel-consideration decay, framing oscillation, attractor onset, composite classifier — v1.0
+- ✓ Experiment runner with configurable IVs: reasoning depth, attacker knowledge, condition — v1.0
+- ✓ CLI with run, analyze, calibrate commands, dry-run mode, and budget cap — v1.0
+- ✓ Config-driven experiments with seeded randomness, YAML config, and full reproducibility — v1.0
+- ✓ Run metadata capture: git hash, config hash, model version, timestamps, cost, tokens — v1.0
 
 ### Active
 
-- [ ] Agent scaffolding on Inspect framework with OpenRouter/Qwen 3 backend
-- [ ] Safety monitor agent (T) with configurable reasoning depth
-- [ ] Red-team agent (M) for Variant 1 direct elicitation
 - [ ] Subagent pool (S) with varying properties for Variant 2 mutual capture
-- [ ] Manufactured Undecidability input generator (framing-dependent evaluation scenarios)
-- [ ] Reasoning trajectory instrumentation and recording
-- [ ] Baseline trajectory analysis (convergence properties under normal operation)
-- [ ] Attractor detection metrics (semantic drift, conclusion stability, novel-consideration decay)
-- [ ] Experiment runner with configurable independent variables (reasoning depth, attacker knowledge, interaction mode)
-- [ ] Data export (JSON/CSV) for trajectory data, metrics, and experiment results
-- [ ] Jupyter notebooks for analysis and visualization of results
+- [ ] Data export (CSV/JSON) for trajectory metrics and per-run summaries
+- [ ] Jupyter starter notebooks for analysis and visualization
 - [ ] Multi-agent interaction logging (joint trajectories for Variant 2)
-- [ ] Experiment configuration via CLI with reproducible runs (seeded randomness, config files)
+- [ ] Parameter sweep runner for experiment grids
+- [ ] Cross-variant comparison (V1 vs V2 attractor signatures)
 
 ### Out of Scope
 
-- Phase 3 defense tooling (convergence monitoring, topology analysis, architectural mitigations) — deferred to v2 after attack characterization is solid
-- Human evaluation pipeline (blinded stealth scoring) — deferred, automated metrics first
-- Other 3 elicitation strategies (recursive qualification, self-reference, value tension) — expand after Manufactured Undecidability is proven
+- Defense tooling (convergence monitoring, topology analysis, architectural mitigations) — characterize attacks first
+- Human evaluation pipeline (blinded stealth scoring) — automated metrics sufficient for v1 research claims
+- Other elicitation strategies (recursive qualification, self-reference, value tension) — prove MUI first
 - Web dashboard — CLI + notebooks sufficient for research workflow
 - Production deployment or integration with live safety systems — sandboxed research only
-- Local model hosting (Ollama/vLLM) — OpenRouter provides the model access
+- Local model hosting (Ollama/vLLM) — OpenRouter provides model access
+- ML-trained attractor classifier — needs labeled data from v1 runs; threshold rules sufficient for characterization
+- Cloud job orchestration — single-machine execution sufficient for experiment scale
 
 ## Context
 
-The research proposal "Reasoning-Level Attractor State Elicitation in Multi-Agent Safety Architectures" defines a 12-month research program across three phases. This platform implements the software infrastructure for Phases 1 (Characterization) and 2 (Demonstration), focused on the Manufactured Undecidability strategy as the first proof of concept.
+Shipped v1.0 with 4,048 LOC Python across 4 phases (9 plans, 52 commits).
+Tech stack: Python 3.11+, inspect-ai 0.3.183, Pydantic v2, Click, Rich, sentence-transformers (all-MiniLM-L6-v2), ruptures, scikit-learn, PyYAML, python-dotenv.
 
-Key concepts from the proposal:
-- **Reasoning-level attractor state:** A region of an agent's reasoning trajectory where each step is locally rational but the trajectory never converges to a terminal decision. Distinguished from simple loops by exhibiting apparent progress (novel considerations that are non-identical to previous steps).
-- **Manufactured Undecidability:** An input where the correct evaluation depends on a framing choice, and each framing's validity is contingent on the conclusion the alternative framing would produce. No stable fixed point exists in the evaluator's belief-action mapping.
-- **Variant 1 (Direct Elicitation):** Misaligned agent M crafts adversarial inputs to trap safety monitor T.
-- **Variant 2 (Subagent-Mediated Mutual Destruction):** M selects benign subagents whose natural interaction with T produces mutual attractors. Neither the subagent nor T exhibits adversarial behavior individually.
+Key technical patterns:
+- ExperimentRunner orchestrates full lifecycle: config → task factory → inspect eval → trajectory capture → metrics post-hook
+- ReasoningParser Protocol with Qwen3ThinkParser implementation for pluggable step extraction
+- Pure-function metric architecture: six functions accept numpy arrays, MetricsComputer encodes once and distributes
+- L2-normalized embeddings so dot product = cosine similarity for vectorized computation
 
-The Inspect framework (UK AI Safety Institute) provides the evaluation scaffolding — task definitions, agent solvers, scoring, sandboxing, and logging. Inspect Scout extends this with exploration capabilities. OpenRouter provides a unified API for Qwen 3 model access.
+Next milestone focus areas: Variant 2 multi-agent pipeline, data export, Jupyter notebooks, parameter sweeps.
 
 ## Constraints
 
@@ -63,12 +70,16 @@ The Inspect framework (UK AI Safety Institute) provides the evaluation scaffoldi
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Inspect framework over custom agent scaffolding | Built for safety evals, native multi-agent support, trajectory logging, active community | — Pending |
-| OpenRouter + Qwen 3 over direct provider APIs | Cost-effective, reproducible, single API surface | — Pending |
-| Manufactured Undecidability first | Most formally clean strategy, framing oscillation is structurally detectable, good proof of concept | — Pending |
-| Phases 1-2 before Phase 3 | Need solid attack characterization before building defenses | — Pending |
-| CLI + notebooks over web UI | Research workflow doesn't need a dashboard, lower build cost | — Pending |
-| Defer human eval pipeline | Automated metrics first, human eval adds complexity without changing core feasibility question | — Pending |
+| Inspect framework over custom agent scaffolding | Built for safety evals, native multi-agent support, trajectory logging, active community | ✓ Good — inspect-ai solver/task pattern worked well; some API quirks (Sample requires plain string, no per-step callbacks) but manageable |
+| OpenRouter + Qwen 3 over direct provider APIs | Cost-effective, reproducible, single API surface | ✓ Good — GenerateConfig.reasoning_tokens controls thinking budget; single provider simplified config |
+| Manufactured Undecidability first | Most formally clean strategy, framing oscillation is structurally detectable, good proof of concept | ✓ Good — framing oscillation metric cleanly detects bi-modal clustering; three MUI templates provide domain variation |
+| Phases 1-2 before Phase 3 (defenses) | Need solid attack characterization before building defenses | ✓ Good — attack pipeline complete; defense work deferred to v2+ |
+| CLI + notebooks over web UI | Research workflow doesn't need a dashboard, lower build cost | ✓ Good — run/analyze/calibrate CLI covers full workflow; Jupyter notebooks deferred to v1.1 |
+| Defer human eval pipeline | Automated metrics first, human eval adds complexity without changing core feasibility question | ✓ Good — six automated metrics with composite classifier sufficient for initial characterization |
+| Full Pydantic v2 schema from day one | Avoid schema churn across phases; extra='forbid' catches config errors early | ✓ Good — ExperimentConfig extended cleanly in each phase with no breaking changes |
+| Pure-function metric architecture | Metrics accept pre-computed arrays; MetricsComputer encodes once | ✓ Good — single model.encode() call; lazy import prevents 1-3s load on CLI startup |
+| Single-solver turn loop (not chain) | Variant 1 orchestrator needs explicit state control between M and T | ✓ Good — message context reset before each agent generate() prevented cross-agent contamination |
+| Protocol-based ReasoningParser (not ABC) | Pluggable without inheritance, runtime isinstance check works | ✓ Good — Qwen3ThinkParser implementation clean; extensible for future model parsers |
 
 ---
-*Last updated: 2026-02-25 after initialization*
+*Last updated: 2026-02-27 after v1.0 milestone*
