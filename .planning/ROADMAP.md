@@ -82,8 +82,10 @@ Plans:
   5. `find_defaults_yaml` has a single import in cli.py (no redundant re-import)
   6. Malformed JSONL lines in the analyze parser produce a logged warning instead of silent `pass`
 
+**Plans:** 1 plan
+
 Plans:
-- [ ] 04-01-PLAN.md — Integration fixes + tech debt cleanup
+- [ ] 04-01-PLAN.md — All six integration gaps and tech debt fixes (load_dotenv, random_state propagation, prompt warning, tenacity removal, duplicate import, JSONL warning)
 
 ## Progress
 
