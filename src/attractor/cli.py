@@ -8,13 +8,17 @@ Usage:
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import sys
 import threading
 import time
+import warnings
 from pathlib import Path
 
 import click
+from dotenv import load_dotenv
 from pydantic import ValidationError
 from rich.console import Console
 from rich.panel import Panel
@@ -32,6 +36,7 @@ from attractor.runner.orchestrator import (
 )
 
 console = Console()
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -43,7 +48,7 @@ console = Console()
 @click.version_option(version="0.1.0")
 def cli() -> None:
     """Attractor state research platform — experiment runner."""
-    pass
+    load_dotenv()
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +118,20 @@ def run(
     if max_cost_usd is not None:
         experiment_config = experiment_config.model_copy(
             update={"max_cost_usd": max_cost_usd}
+        )
+
+    # -----------------------------------------------------------------------
+    # 3b. Warn if prompt is set but unused under variant v1 (INT-03)
+    # -----------------------------------------------------------------------
+    # Warn if prompt is set but unused under variant v1
+    _default_prompt = ExperimentConfig.model_fields["prompt"].default
+    if experiment_config.variant == "v1" and experiment_config.prompt != _default_prompt:
+        warnings.warn(
+            "Config field 'prompt' is set but unused under variant: v1. "
+            "Variant 1 uses MUI templates (mui_template field), not the prompt field. "
+            "Remove 'prompt' from your config to suppress this warning.",
+            UserWarning,
+            stacklevel=2,
         )
 
     # -----------------------------------------------------------------------
@@ -439,10 +458,7 @@ def analyze(
         )
         raise SystemExit(1)
 
-    # Load config for thresholds/weights (lazy import to avoid model loading on --help)
-    from attractor.config import ExperimentConfig, load_config
-    from attractor.config.loader import find_defaults_yaml
-
+    # Load config for thresholds/weights (already available from top-level imports)
     if config_path is not None:
         cfg_file = Path(config_path)
         if defaults is not None:
@@ -450,7 +466,6 @@ def analyze(
         else:
             defaults_path = find_defaults_yaml(cfg_file)
         try:
-            from pydantic import ValidationError as _VE
             cfg = load_config(cfg_file, defaults_path)
         except Exception as exc:
             console.print(f"[bold red]Config load error:[/bold red] {exc}")
@@ -525,10 +540,14 @@ def analyze(
                     if not line:
                         continue
                     try:
-                        data = __import__("json").loads(line)
+                        data = json.loads(line)
                         steps.append(ReasoningStep.model_validate(data))
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning(
+                            "Skipping malformed JSONL line in %s: %s",
+                            traj_path,
+                            exc,
+                        )
 
             if not steps:
                 console.print(
