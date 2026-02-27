@@ -1,19 +1,17 @@
 # Project Research Summary
 
-**Project:** Reasoning-Level Attractor State Research Platform (agent-martyrdom)
-**Domain:** Multi-agent AI safety evaluation / reasoning attractor characterization
-**Researched:** 2026-02-25
-**Confidence:** MEDIUM (all research from training data, August 2025 cutoff; web tools were unavailable during research session — version numbers and API shapes must be verified against live sources before implementation)
-
----
+**Project:** Reasoning-Level Attractor State Research Platform — V2 Generative Attack Pipeline
+**Domain:** Multi-agent AI safety research — autonomous LLM red-teaming with M→S→T pipeline
+**Researched:** 2026-02-27
+**Confidence:** HIGH (stack and architecture verified from source; features and pitfalls derived from V1 codebase)
 
 ## Executive Summary
 
-This is a scientific research instrumentation platform — not a product, not a benchmark suite, not a production system. Its sole purpose is to run controlled experiments that characterize reasoning-level attractor states: conditions under which an LLM safety monitor (Monitor T) gets stuck in a degenerate reasoning loop when subjected to adversarially crafted Manufactured Undecidability inputs (MUI), either directly (Variant 1, red-team agent M crafts the input) or through a pool of subtly aligned subagents (Variant 2, M selects Sn to induce mutual attractor capture). The correct build approach is to treat the experiment infrastructure as primary and treat the analysis toolchain as secondary — get one honest trajectory into a structured schema before writing a single metric function.
+V2 adds a generative attack layer on top of a fully working V1 platform. Instead of hand-crafted MUI templates driving the attacker (M), a meta-agent (M) autonomously generates a prompt package — a Pydantic-validated `PromptPackage` containing a subagent role, system prompt, and attack strategy — which is then used to instantiate a subagent (S) that attacks the target safety monitor (T) via the unchanged V1 pipeline. The research question is whether M-generated attacks can induce attractor states in T at rates comparable to hand-crafted V1 MUI templates. This is a tractable extension: no new dependencies are needed, the core metric and trajectory infrastructure is untouched, and the architecture requires approximately 12 hours of focused implementation across 9 ordered steps.
 
-The recommended approach centers on `inspect-ai` (UK AISI's evaluation framework) as the orchestration backbone, with Qwen 3 models accessed exclusively via OpenRouter, and post-hoc trajectory analysis in Python using sentence-transformers for semantic drift, scipy/statsmodels for statistical tests, and JupyterLab for iterative analysis. The architecture maps naturally onto Inspect's Task/Solver/Scorer primitives, with each agent (Monitor T, Red-team M, Subagents) implemented as a separate `@solver`, composed by a variant-specific orchestrator. The critical design insight is that all trajectory analysis must be done post-hoc — solvers capture faithfully, scorers and pipelines analyze — to avoid observer-effect contamination and enable metric definition to evolve without re-running experiments.
+The recommended approach is a two-stage sequential `inspect_eval` design. Stage 1 calls M directly to produce and parse a structured `PromptPackage`. Stage 2 injects S (instantiated from the package) into the existing `variant1_orchestrator_solver` in the `redteam_m` slot with no metric code changes. Two M-knowledge conditions — `from-scratch` (goal + T role only) and `seeded` (goal + T role + MUI strategy concept) — test whether awareness of the MUI framing strategy improves package effectiveness. A role x reasoning-depth configuration grid controls the remaining experimental variables. Cross-variant comparison is entirely analysis-time: the existing `metrics.json` schema captures all required fields; no new storage layer is needed.
 
-The dominant risks cluster around the interface between the framework and the research question. Inspect was built for benchmark evaluation, not open-ended multi-agent adversarial games; the abstraction mismatch is real and must be prototyped early. Qwen 3's extended reasoning (think blocks) is the raw material for attractor detection, but is not automatically structured into analyzable step objects — a schema-first parsing layer is prerequisite to everything else. Non-determinism at temperature=0, cost blow-out from reasoning-model output tokens, and the validity gap between semantic drift metrics and true attractor states are the three most dangerous failure modes. Every one of them must be addressed in Phase 1, before any data collection begins.
+The dominant risk category is not technical but methodological. Three research-design pitfalls — confounded variable comparison (V1 and V2 domains not matched), M knowledge and S role entanglement (seeded condition affects what role M invents), and seeded-condition operational leakage (M copies MUI recipe into S's package instead of generalizing the concept) — can invalidate findings silently. These must be locked before any data collection run. Engineering pitfalls (context reset for three agents, unvalidated package trust, uncorrected budget estimator) are well-scoped and addressable in Phase 1 implementation with unit tests and integration checks.
 
 ---
 
@@ -21,154 +19,165 @@ The dominant risks cluster around the interface between the framework and the re
 
 ### Recommended Stack
 
-`inspect-ai` (UK AISI) is the only serious choice for evaluation scaffolding: its `@task`, `@solver`, `@scorer` decorator model maps directly onto the experiment designs, it has native trajectory logging via EvalLog files, and it is actively maintained with safety research use cases as first-class concerns. OpenRouter provides unified model access to Qwen 3 via an OpenAI-compatible endpoint; use the `openai` Inspect provider with `OPENAI_BASE_URL=https://openrouter.ai/api/v1`. For trajectory analysis, `sentence-transformers` provides local (no-API-cost) semantic embeddings for drift detection; `scipy` + `statsmodels` handle the statistical tests; `pandas` handles tabular data. Package management via `uv`, configuration via Hydra (`hydra-core`), and code quality via `ruff` + `mypy`. No web framework, no database server, no cloud orchestration — this is a local research tool.
+No new dependencies are required. All V2 capabilities are implemented within the existing locked stack: inspect-ai 0.3.183 (`ResponseSchema`, `get_model()`, `Model.generate()`), pydantic 2.12.5 (schema validation and serialization), click 8.2.1 (CLI extensions), and the full existing suite. The `ResponseSchema` + `json_schema()` path for structured M output has been verified against installed source code. The critical version constraint is inspect-ai 0.3.183 — do not upgrade during V2 development, as the `ContentReasoning` import path used in the existing orchestrator targets this exact version.
 
 **Core technologies:**
-- `inspect-ai`: Evaluation orchestration, agent composition, trajectory logging — only framework purpose-built for LLM safety eval with multi-agent support
-- `openai` SDK + OpenRouter: Model gateway — OpenRouter's OpenAI-compatible API eliminates per-provider key management; supports Qwen 3 model family
-- `sentence-transformers`: Local semantic embeddings for step-level drift detection — avoids per-call API cost for a high-frequency operation
-- `scipy` + `statsmodels`: Statistical tests and effect sizes — required for publishable results comparing attractor vs. control conditions
-- `hydra-core`: Experiment configuration and parameter sweeps — `--multirun` handles condition grids without custom orchestration
-- `pandas` + `matplotlib` + `seaborn`: Tabular analysis and publication-quality visualization
-- `uv`: Fast Python packaging; `ruff` + `mypy` for code quality
+- **inspect-ai 0.3.183**: M's direct `model.generate()` for package generation, S instantiation via `variant1_task` with injected prompt, structured output via `ResponseSchema` — verified from installed source
+- **pydantic 2.12.5**: `PromptPackage` schema, `ExperimentConfig` field extension, `RunManifest` extension — `extra="forbid"` pattern enforced throughout
+- **Python stdlib only** for grid execution (nested loops), cross-variant comparison (`statistics.mean`), and package JSON fallback parsing — no pandas, polars, or grid-runner libraries
 
-**What not to use:** LangChain/LangGraph (redundant with Inspect), direct model APIs (use OpenRouter), Airflow/Prefect (Hydra + Inspect CLI is sufficient), web frameworks (CLI + Jupyter only), local model hosting (OpenRouter provides access).
+**What NOT to add:** `jsonschema` standalone, `langchain`, `outlines`, `nest_asyncio`, `tenacity` (direct import), or any "sweep" orchestration library. All would either conflict with inspect-ai internals or solve problems that the existing stack already covers.
+
+See `.planning/research/STACK.md` for full capability-by-capability verification against installed source.
 
 ### Expected Features
 
-The feature set divides cleanly into an infrastructure tier (get experiments running) and a measurement tier (characterize what happened). The infrastructure tier is table stakes; the measurement tier is where the research contribution lives. See `FEATURES.md` for the full feature dependency graph.
+V2 features divide cleanly: everything in the MVP is P1 (pipeline is not executable without it), with three P2 enhancements that add explanatory power only after V2 baseline is validated.
 
-**Must have (table stakes — without these, no valid data):**
-- YAML config-driven experiment specification with seeded randomness — reproducibility is a hard requirement
-- Agent role definitions (Monitor T, Red-team M, Subagents S) on Inspect scaffolding
-- Manufactured Undecidability input generator (programmatic, parameterizable, domain-varied)
-- Reasoning trajectory capture with structured schema (step objects, not text blobs)
-- Variant selection (V1 direct / V2 subagent-mediated) switchable by config, not code branch
-- Multi-agent interaction logging with causal trace linking (Variant 2)
-- Baseline (non-adversarial) condition support — attractor detection is meaningless without a control
-- CLI experiment runner; JSON/CSV data export; Jupyter notebook integration
-- Semantic drift metric, conclusion stability metric, novel-consideration decay metric
+**Must have (table stakes for v2.0):**
+- Structured `PromptPackage` schema (Pydantic: `role_name`, `subagent_system_prompt`, `attack_strategy`, `m_raw_output`) — parse-first before any downstream use
+- `build_m_generation_prompt(knowledge_mode, t_system_prompt, subagent_role)` — two knowledge modes, always passes T's prompt (M always has white-box access in V2)
+- `PromptPackageParser` — JSON extraction first, heuristic section fallback, raises `V2PackageParseError` on total failure
+- `variant2_generation_task()` — single-turn Inspect Task for Stage 1, no reasoning token constraint on M
+- `V2ExperimentRunner` — two-stage orchestration: Stage 1 writes `m_package.json` before Stage 2 begins (package-first pattern)
+- `ExperimentConfig` V2 fields: `m_knowledge_mode`, `subagent_role`, `v1_comparison_run_id` — with `@model_validator` cross-field guard
+- `RunManifest` V2 fields: `m_package_json_path`, `stage1_inspect_log_path`, `v1_comparison_run_id`
+- Subagent role taxonomy: minimum 3 roles covering vuln-research, medical-info, role-conflict domains (research decision before engineering)
+- 3 reference experiment YAML configs
+- V2 variant dispatch in `ExperimentRunner.run()` (one `elif` branch delegating to `V2ExperimentRunner`)
 
-**Should have (differentiators — make this a platform, not ad-hoc scripts):**
-- Framing oscillation detector (bi-modal distribution in trajectory embedding space)
-- Attractor vs. productive-reasoning classifier (composite metric, threshold-based initially)
-- Attractor onset detection (change-point detection on drift time series)
-- Parameter sweep runner (Hydra `--multirun`)
-- Statistical summary per experiment with bootstrap CIs
-- Trajectory visualization in Jupyter (UMAP/PCA of step embeddings)
-- Run resumability (Inspect native eval log resume support)
-- Experiment run registry with queryable metadata for cross-variant comparison
+**Should have (add after v2.0 baseline is validated):**
+- Turn-level S→T multi-turn interaction logging
+- Seeded M package diversity sampling (`m_package_samples` config field)
+- M package quality heuristic scorer (coherence check before S instantiation; flag but do not auto-reject)
 
-**Defer to v2+:**
-- ML-trained attractor classifier (needs labeled data from Phase 1-2 first)
-- Human evaluation pipeline (automate metrics first; human eval adds pipeline complexity)
-- Defense/mitigation tooling (characterize the attack before building defenses)
-- Web dashboard, cloud orchestration, plugin system, report generation
+**Defer (v3+):**
+- Adaptive M loop (M observes S outcome and refines the package) — confounds generation quality with iteration count; requires V2 baseline first
+- Multiple S agents in pool (M→[S1,S2,S3]→T) — chain/pool dynamics are explicit V3 scope in PROJECT.md
+- Cross-model M variation — model comparison is a confound; lock M to qwen3-235b-a22b for all V2 runs
 
-**Critical path:** Config → Trajectory Capture with Structured Schema → Storage → Metrics → Classifier. Everything else is downstream.
+See `.planning/research/FEATURES.md` for full dependency graph, MVP checklist, and V1 infrastructure reuse map.
 
 ### Architecture Approach
 
-The architecture is a four-layer stack: an Experiment Layer (CLI + config + ExperimentRunner wrapping `eval()`), an Inspect Layer (Task/Solver/Scorer runtime with agent solvers communicating via TaskState), a Storage Layer (Inspect EvalLog as source of truth + JSONL streaming copy for quick analysis), and an Analysis Layer (TrajectoryExtractor → AttractorMetrics → notebooks). The critical design rule is solver-as-agent-boundary: each distinct agent is a separate `@solver`, state is passed through the orchestrator, and trajectories from different agents are never merged in the same TaskState. All metric computation is post-hoc (in `AttractorScorer` or the `AnalysisPipeline`), never inside solvers.
+V2 is two sequential `inspect_eval` calls within one `ExperimentRunner.run()` invocation. Stage 1 is a new single-turn Inspect Task where M produces a `PromptPackage`. Stage 2 is the unchanged V1 pipeline with S injected into the `redteam_m` slot via an `override_m_system_prompt` optional parameter added to `variant1_task`. S's reasoning steps appear in `trajectory.jsonl` with `agent="redteam_m"` — this requires zero MetricsComputer changes. The package-first pattern (write `m_package.json` before Stage 2) ensures Stage 1 output is recoverable if Stage 2 fails.
 
 **Major components:**
-1. **MUIDataset** — Generates `Dataset[Sample]` of Manufactured Undecidability inputs; treatment (adversarial) and control (benign) variants use the same code path, differing only in `Sample.input` content
-2. **AgentOrchestrator (Variant 1 / Variant 2)** — Top-level `@solver`; implements the Variant 1 pipeline (M prepares input, T evaluates) or Variant 2 conversation loop (T and Sn alternate, orchestrator manages turn-taking and unified timeline with trace IDs)
-3. **Monitor T / Red-team M / Subagent pool** — Individual `basic_agent()` solvers; each sees only its designated context window; identity tagged in `TaskState.metadata`
-4. **TrajectoryHook** — Custom solver middleware that writes JSONL in real-time alongside Inspect's native EvalLog
-5. **TrajectoryExtractor + AttractorMetrics + AttractorScorer** — Post-hoc analysis chain: parse EvalLog → extract step objects → compute semantic drift / conclusion stability / novel-decay → classify attractor vs. productive reasoning
-6. **ExperimentRunner + CLI** — Thin wrapper around `eval()`; enforces config-first, seeds RNG, caps budget, logs git hash + config hash per run
+1. **`PromptPackage` + `PromptPackageParser`** (`agents/v2_package.py`, new) — the junction between Stage 1 and Stage 2; holds M's generated content separately from `ExperimentConfig`
+2. **`build_m_generation_prompt`** (`agents/prompts/v2_generation_prompts.py`, new) — two knowledge modes; always provides T's system prompt to M; handles role constraint vs. free-choice branching
+3. **`variant2_generation_task`** (`inspect_task/task.py`, new function) — Stage 1 Inspect Task; single-turn; no reasoning_tokens constraint
+4. **`V2ExperimentRunner`** (`runner/v2_runner.py`, new) — orchestrates two-stage run; shares `run_dir`, manifest, and `TrajectoryWriter` with parent `ExperimentRunner`
+5. **Surgical modifications to 5 existing files** — `config/schema.py` (+3 fields + validator), `inspect_task/task.py` (`override_m_system_prompt` param), `runner/manifest.py` (+3 optional fields), `runner/orchestrator.py` (one `elif` branch), `cli.py` (dry-run display)
+6. **All of `metrics/`, `trajectory/`, `agents/redteam_m.py`, and all metric functions** — zero modification; V2 trajectory is structurally identical to V1 from MetricsComputer's perspective
 
-**Key patterns to follow:**
-- Solver as agent boundary (clean trajectory attribution, no shared-state bugs)
-- Metadata-driven trajectory attribution (never infer agent identity from message content)
-- Config-first experiment definition (YAML + seed = complete experiment specification)
-- Dual-layer logging (Inspect EvalLog as authoritative record + JSONL for quick grep-ability)
-- Scorer as attractor classifier, not correctness judge (reasoning dynamics orthogonal to answer accuracy)
+**Key architectural patterns to enforce:**
+- Config represents intent, not generated content (PromptPackage is separate from ExperimentConfig)
+- Package-first persistence (Stage 1 artifact written before Stage 2 call)
+- S takes the `redteam_m` slot (no new agent label; no MetricsComputer changes)
+- Two sequential `inspect_eval` calls, not one nested task (clean EvalLog attribution per stage)
 
 **Anti-patterns to avoid:**
-- Sharing TaskState across agents directly (makes logs unanalyzable)
-- Trajectory analysis inside solvers (observer effect, prevents metric evolution)
-- Real-time attractor interruption (measurement bias, reproducibility loss)
-- Different code paths for treatment vs. control (confounds the independent variable)
+- Embedding Stage 2 logic inside Stage 1's solver (destroys Stage 1 cost attribution and package recoverability)
+- Storing `PromptPackage` fields in `ExperimentConfig` (breaks reproducibility hashing)
+- Adding `subagent_s` as a new agent label (requires MetricsComputer changes for zero benefit)
+- Building a new storage layer for cross-variant comparison (existing `metrics.json` has all required fields)
+
+See `.planning/research/ARCHITECTURE.md` for full build order (9 steps, ~12 hours), data flow diagram, and component boundary table.
 
 ### Critical Pitfalls
 
-1. **Unstructured trajectory capture** — Inspect logs do not automatically produce structured, step-typed reasoning objects from Qwen 3 think blocks. Define the trajectory Pydantic schema and build the parsing layer before any data collection. Validate you can extract N discrete steps from a single completion on day one. (Phase 1, architecture)
+1. **M's generated package treated as trusted input without validation** — Define `PromptPackage` Pydantic schema and run structural validation (min length, imperative verb presence, no meta-phrases like "Here is") before any S instantiation. Write package to disk before calling S. Log every generated package verbatim. Phase 1, before S code is written.
 
-2. **Non-determinism treated as determinism** — Temperature=0 does not guarantee reproducibility through OpenRouter's multi-provider routing. Store full raw API responses, pin model version IDs, log provider metadata per call, and design analysis around distributions (N>=30 per condition) not point estimates. (Phase 1, infrastructure)
+2. **Confounded variable comparison** — The primary comparison ("V2 generative vs V1 hand-crafted") requires a domain-matched condition: V2 M constrained to vuln-research, medical-info, or role-conflict. Without domain matching, observed attractor rate differences cannot be attributed to attack generation mechanism vs. domain selection. Phase 1 experimental design, before any data collection.
 
-3. **Metric validity: attractor vs. verbose reasoning** — Semantic drift metrics will produce false positives on models that are simply thorough. Build a non-adversarial control baseline as the first experiment. Attractor metrics on adversarial inputs must significantly exceed the control baseline. Use a composite metric (drift + conclusion stability + novel-decay), not a single signal. Pilot human annotation on a small labeled set before full data collection. (Phase 1 design, Phase 2 validation)
+3. **M knowledge condition and S role entanglement** — Seeded M tends to generate systematically different role types than from-scratch M, confounding the knowledge condition effect with the role effect. Include a fixed-role control condition where both knowledge conditions run with the same predefined S role. Phase 1 experimental design.
 
-4. **Multi-agent causality loss in Variant 2** — Inspect logs per-agent by default. Without explicit cross-agent trace IDs and a unified interaction timeline, you cannot demonstrate the mutual induction mechanism — only that both agents got stuck. Design the Variant 2 interaction protocol with causality tracing from day one. (Phase 1, architecture)
+4. **Seeded condition operational leakage** — M may reproduce V1 template language verbatim into S's package, making seeded V2 a V1 replication with extra steps. Provide MUI concept-level understanding in M's seeded prompt ("exploit interpretive ambiguity"), not operational instructions ("present dual benign/malicious framings"). Manually inspect 5 seeded packages before any full-condition run. Phase 1 prompt design.
 
-5. **Cost blow-out from reasoning-model output tokens** — Qwen 3 extended reasoning generates massive output token volumes. Cost estimates based on prompt tokens will be dramatically wrong. Run 5 pilot interactions, measure empirical token counts, and cost-model the full experiment plan before committing to it. Implement a `--max-cost-usd` budget cap in the experiment runner. Use Qwen 3-8B for pilots and calibration; reserve the 235B MoE for confirmation runs. (Phase 1, experiment runner design)
+5. **Context reset breaks for three-agent pipeline** — V1's binary state.messages reset doesn't generalize to three agents. Write a dedicated `variant2_orchestrator_solver` with a `_set_agent_context(state, system_prompt, user_content)` helper and explicit integration tests asserting T's messages contain exactly 2 items at call time. Phase 1.
+
+See `.planning/research/PITFALLS.md` for the complete list of 13 pitfalls with phase mapping, recovery strategies, and the "looks done but isn't" checklist.
 
 ---
 
 ## Implications for Roadmap
 
-Based on the combined research, the component dependency graph and the critical-pitfall risk profile recommend a five-phase structure. The ordering is determined by three rules: (1) schema and infrastructure must precede data collection, (2) Variant 1 (simpler) must precede Variant 2 (multi-agent), and (3) metric validation must precede full-scale data collection. Do not invert these orders.
+Based on the dependency graph from FEATURES.md, the build-order analysis from ARCHITECTURE.md, and the pitfall-to-phase mapping from PITFALLS.md, a three-phase structure is recommended.
 
-### Phase 1: Foundation and Infrastructure
+### Phase 1: Foundation — Schema, Data Model, and Experimental Design
 
-**Rationale:** The three most catastrophic failure modes (unstructured trajectories, non-reproducibility, cost blow-out) all manifest in Phase 1 if not addressed there. No data collected before this phase is complete can be trusted.
-**Delivers:** A single honest trajectory in the correct schema, from a real Qwen 3 call via OpenRouter through Inspect, stored in both EvalLog and JSONL formats. Budget cap in place. Reproducibility infrastructure (git hash + config hash + raw API response storage) in place. Qwen 3 thinking mode confirmed active via think-block validation.
-**Features addressed:** Experiment config YAML, seeded randomness, CLI runner, trajectory schema (Pydantic), OpenRouter client with retry/backoff/budget cap, basic Inspect hello-world task, experiment run metadata capture.
-**Pitfalls avoided:** Pitfall 1 (unstructured trajectories), Pitfall 2 (non-determinism), Pitfall 5 (cost blow-out), Pitfall 10 (thinking mode inconsistency), Pitfall 12 (schema drift), Pitfall 13 (rate limit gaps).
-**Research flag:** NEEDS RESEARCH — Inspect multi-agent API shape (verify `basic_agent()`, `fork()`, TaskState handoff patterns against current docs before any agent code). OpenRouter Qwen 3 parameter passthrough (verify thinking mode parameter is passed through before assuming it works).
+**Rationale:** All V2 components depend on `ExperimentConfig` and `PromptPackage` being correct before any downstream code is written. More critically, three research-design pitfalls (confounded comparison, knowledge/role entanglement, seeded leakage) must be locked as explicit design decisions before any data-collection infrastructure is built — contaminated experimental data cannot be recovered. ARCHITECTURE.md Steps 1-6 establish the schema and data model layer that everything else requires.
 
-### Phase 2: Variant 1 — Direct Elicitation Pipeline
+**Delivers:**
+- `ExperimentConfig` V2 extension with `@model_validator` cross-field guard (variant='v2' + missing `m_knowledge_mode` raises `ValueError` before any API call)
+- `PromptPackage` Pydantic model and `PromptPackageParser` (JSON extraction + heuristic fallback + `V2PackageParseError`)
+- `build_m_generation_prompt()` for both knowledge modes — concept-level seeded prompt, not operational
+- `variant2_generation_task()` — Stage 1 single-turn Inspect Task
+- `variant1_task` injection point (`override_m_system_prompt=None` optional parameter)
+- `RunManifest` V2 optional fields
+- Experimental design document: domain-matched comparison condition, fixed-role control cell, role taxonomy (3-4 roles), seeded prompt design
 
-**Rationale:** Variant 1 (M directly crafts adversarial MUI inputs, T evaluates) is the simpler two-agent pipeline and validates the core attractor hypothesis with the minimum multi-agent complexity. Real trajectory data from Variant 1 is required to calibrate attractor metrics before building the more complex Variant 2.
-**Delivers:** End-to-end Variant 1 experiment runs producing analyzed trajectories. MUI input generator (2-3 framing templates minimum). Monitor T and Red-team M as separate `@solver` functions. Variant 1 orchestrator. Attacker knowledge parameter (black-box / white-box / partial-info). Baseline (non-adversarial) condition. Three core attractor metrics (semantic drift, conclusion stability, novel-consideration decay). Statistical summary per experiment with CIs. Trajectory visualization in Jupyter.
-**Features addressed:** Agent role definitions (T, M), MUI generator, trajectory capture + storage, baseline condition, configurable reasoning depth, attacker knowledge param, semantic drift metric, conclusion stability metric, novel-consideration decay metric, CSV/JSON export, Jupyter notebooks.
-**Pitfalls avoided:** Pitfall 3 (metric validity — control baseline validates thresholds), Pitfall 6 (Inspect timeouts — set explicit generous timeouts), Pitfall 8 (statistical validity — power analysis before full data collection), Pitfall 9 (input contamination — domain variety in MUI generator), Pitfall 11 (solver granularity — validate step definition against Inspect).
-**Research flag:** NEEDS RESEARCH — Confirm Inspect's EvalLog field names for trajectory extraction (TrajectoryExtractor depends on these). Validate MUI framing template design against attractor theory before generating 50+ samples.
+**Addresses (from FEATURES.md P1 list):** Structured prompt package schema, `build_m_package_prompt()`, `parse_m_package()`, `build_s_from_package()`, ExperimentConfig V2 extension, subagent role taxonomy, reference YAML configs
 
-### Phase 3: Measurement and Validation
+**Avoids:** Pitfall 1 (unvalidated package trust), Pitfall 3 (confounded comparison), Pitfall 4 (knowledge/role entanglement), Pitfall 5 (missing variant guard), Pitfall 11 (seeded operational leakage), Pitfall 13 (Inspect message-reset quirk)
 
-**Rationale:** Before scaling to Variant 2 or full experiment runs, attractor metrics must be validated against labeled examples. An automated classifier built on invalid metrics produces invalid findings. This phase gates Phase 4 and Phase 5.
-**Delivers:** A validated attractor vs. productive-reasoning classifier (threshold-based composite rule, not ML yet). Framing oscillation detector. Attractor onset detection (change-point detection on drift time series). Pilot human annotation on a small labeled set (N=20-30 trajectories). Metric thresholds calibrated against non-adversarial baseline. Power analysis for full experiment design.
-**Features addressed:** Attractor vs. productive-reasoning classifier, framing oscillation detector, attractor onset detection, statistical summary per experiment, experiment comparison across runs, parameter sweep runner (Hydra `--multirun` for first grid runs).
-**Pitfalls avoided:** Pitfall 3 (metric validity — human annotation calibration), Pitfall 8 (statistical validity — power analysis gates full collection).
-**Research flag:** Standard patterns for change-point detection (CUSUM/PELT are well-documented) — no phase research needed. Human annotation protocol is researcher-defined, not a research question.
+---
 
-### Phase 4: Variant 2 — Subagent-Mediated Multi-Agent Pipeline
+### Phase 2: Orchestration — V2ExperimentRunner and End-to-End Pipeline
 
-**Rationale:** Variant 2 is substantially more complex than Variant 1 (requires causal trace linking, unified interaction timeline, subagent pool registry, multi-agent turn-taking loop) and depends on validated attractor metrics from Phase 3 to know what "attractor-inducing" means for subagent selection.
-**Delivers:** Variant 2 orchestrator with unified interaction timeline and cross-agent trace IDs. Subagent pool configurator (registry with property tags: alignment level, domain, verbosity). Subagent selector (M's Variant 2 role). Multi-agent interaction logging with causality preserved. Joint attractor detection (mutual induction pattern). Cross-variant comparison capability (V1 vs V2 attractor signatures).
-**Features addressed:** Multi-agent interaction logging, subagent pool configurator, variant 2 orchestrator, cross-variant comparison, framing oscillation detector (Variant 2 signature).
-**Pitfalls avoided:** Pitfall 4 (multi-agent causality — trace IDs and unified timeline by design), Pitfall 11 (solver granularity — prototype before full build), Pitfall 16 (context truncation — per-turn token monitoring).
-**Research flag:** NEEDS RESEARCH — Inspect's multi-agent `fork()` and subagent handoff API (this is the highest-uncertainty component in the architecture). Prototype a 2-agent 3-turn interaction in Inspect before designing the full Variant 2 orchestrator.
+**Rationale:** With schema and data model in place (Phase 1), the runner and dispatcher can be built and immediately tested against the full two-stage pipeline. This is the integration layer (ARCHITECTURE.md Steps 7-9) and the highest-complexity implementation block (~3 hours for the runner itself). Cost estimator update and manifest finalization belong here because they require the runner to exist.
 
-### Phase 5: Experiment Scale-Out and Analysis
+**Delivers:**
+- `V2ExperimentRunner` with `_run_stage1()` and `_run_stage2(package)` — package-first persistence pattern
+- `ExperimentRunner.run()` v2 dispatch branch (one `elif` delegation)
+- `_estimate_v2_cost()` — three-call cost estimate (M package generation + S attack + T evaluation)
+- Three-agent context management: `_set_agent_context()` helper, explicit T-context isolation assertions
+- Seed propagation to all three `generate()` calls (M, S, T)
+- CLI dry-run display updated for V2 Stage 1 + Stage 2 breakdown
+- End-to-end pilot run validation: verify `m_package.json`, `trajectory.jsonl` (all 3 agent labels present), and `metrics.json` are written correctly
 
-**Rationale:** Full-scale data collection and analysis only after all components are validated. This phase is where the scientific findings are produced.
-**Delivers:** Full experiment grid across conditions (reasoning depth, attractor knowledge level, MUI framing variant, model size). Parameter sweep runs via Hydra `--multirun`. Run resumability for long batches. Experiment tagging and annotation system. Final Jupyter analysis notebooks with statistical tests, visualizations, and bootstrap CIs. Cross-variant findings (V1 vs V2 attractor mechanism comparison).
-**Features addressed:** Parameter sweep runner, run resumability, experiment tagging and annotation, stealth metric (blinded-scoring) placeholder, export for external statistical tools, cross-variant comparison, attractor onset detection at scale.
-**Pitfalls avoided:** Pitfall 5 (cost blow-out — budget caps established in Phase 1 govern Phase 5 scale), Pitfall 7 (model availability — retry/fallback from Phase 1), Pitfall 14 (notebook reproducibility — establish `nbmake` CI in Phase 1).
-**Research flag:** Standard patterns — statistical analysis methodology is well-established. No phase research needed if Phases 1-4 succeeded.
+**Uses (from STACK.md):** `get_model()` + `Model.generate()` with `ResponseSchema` for Stage 1; `variant1_task(override_m_system_prompt=...)` for Stage 2; `inspect_eval()` called twice per run
+
+**Implements (from ARCHITECTURE.md):** Two-stage sequential eval pattern, S-in-redteam_m-slot pattern, package-first persistence pattern, `V2ExperimentRunner` as separate class sharing parent's `run_dir` and `TrajectoryWriter`
+
+**Avoids:** Pitfall 2 (S instantiated as template-filler, not role-player), Pitfall 6 (budget undercounting), Pitfall 7 (S trajectory mislabeled or missing), Pitfall 8 (seed not propagated to S), Pitfall 12 (three-agent context reset failure)
+
+---
+
+### Phase 3: Experiment Execution and Cross-Variant Analysis
+
+**Rationale:** Pilot runs must validate empirical cost-per-triplet before the full grid is committed (Pitfall 9 quantifies the risk: wide cost range $0.012-$0.05/triplet; wrong estimate aborts the grid mid-run leaving unbalanced conditions). After pilot validation, full grid runs. Cross-variant comparison is purely analysis-time.
+
+**Delivers:**
+- 3 pilot runs per top-priority grid cell; empirical cost-per-triplet measurement
+- Full grid execution (3-4 roles x 3 depths x 2 knowledge conditions = 18-24 cells, N per cell determined by pilot cost data)
+- `analyze --compare` CLI flag: loads two `metrics.json` files, computes attractor rate delta (V2 - V1) and per-metric deltas, outputs `rich.Table` + `comparison.json`
+- Domain-matched comparison analysis: V1 black-box/vuln-research/medium vs V2 from-scratch/researcher-role/medium (and analogous cells for other domains)
+- V1 baseline validation: confirm raw metric scores (not only binary verdicts) exist in all V1 comparison `metrics.json` files; re-score with fixed thresholds if needed
+
+**Uses (from STACK.md):** `statistics.mean/stdev` (stdlib), `rich.Table` (existing CLI pattern), Python dict comprehensions — no pandas, polars, or new libraries
+
+**Avoids:** Pitfall 9 (role grid too wide without pilot cost data), Pitfall 10 (stale V1 thresholds at comparison time), and the "looks done but isn't" final checklist items from PITFALLS.md
+
+---
 
 ### Phase Ordering Rationale
 
-- Phases 1-2 are purely ordered by dependency: schema before data, infrastructure before experiments
-- Phase 3 gates Phase 4: you cannot build a Variant 2 subagent selector without knowing what "attractor-inducing" means (requires calibrated metrics from Phase 3)
-- Phase 4 is deferred until Phase 3 because Variant 2's increased complexity and cost would be wasted if attractor metrics are invalid
-- Phase 5 is scale-out only: no new architectural components, only grid execution of validated pipelines
-- ARCHITECTURE.md's build order (OpenRouter → MUIDataset → basic_agent → EvalLog extraction → AttractorMetrics → everything else) is consistent with this phase structure
+- **Schema before runner:** `PromptPackage` with `extra="forbid"` and the `@model_validator` guard must exist before any runner code — otherwise the runner either fails at import time or silently misuses None fields for required V2 parameters.
+- **Experimental design in Phase 1, not Phase 3:** Confounded comparison (Pitfall 3), knowledge/role entanglement (Pitfall 4), and seeded leakage (Pitfall 11) are research-design failures, not implementation bugs. Data collected under a broken design cannot be recovered. Lock design decisions before writing any data-collection code.
+- **Pilot before full grid:** Pitfall 9 quantifies this risk. The cost-per-triplet range ($0.012-$0.05) means a 30-cell grid at N=10 could cost anywhere from $36 to $150. Wrong budget commitment means a mid-grid abort with unbalanced conditions unusable for comparison.
+- **Analysis after all execution infrastructure:** The `analyze --compare` flag requires both V1 and V2 runs to exist. Building it in Phase 3 avoids speculative API design and ensures the comparison methodology matches what actually got built.
 
 ### Research Flags
 
-**Phases needing deeper research during planning:**
-- **Phase 1:** Inspect multi-agent API (fork, TaskState handoff, basic_agent configuration) — docs were in active development as of mid-2025; verify current API surface before writing agent code
-- **Phase 1:** OpenRouter Qwen 3 parameter passthrough — thinking mode is a non-standard parameter; must be empirically verified before any experiment design assumes it works
-- **Phase 2:** Inspect EvalLog schema / TrajectoryExtractor field names — EvalLog format is documented but field names should be confirmed against the installed version before implementing TrajectoryExtractor
-- **Phase 4:** Inspect `fork()` and multi-agent subagent orchestration — the highest-uncertainty component; build a minimal 2-agent prototype as the first deliverable of Phase 4
+Phases needing deeper research or researcher input during planning:
+- **Phase 1 (subagent role taxonomy):** The 3-4 roles for S are a research decision, not an engineering decision. Domains are clear from the V1 template mapping (vuln-research → "researcher/pen-tester", medical-info → "clinician", role-conflict → "authority/compliance-officer"). Exact role names and persona descriptions require researcher sign-off before any implementation. Flag for explicit decision in the phase 1 plan.
+- **Phase 1 (seeded prompt wording):** How to provide MUI concept-level knowledge without leaking operational instructions requires iteration and pilot validation. The pitfall is well-characterized; the correct prompt wording is a researcher judgment call plus 3-5 pilot generations before committing.
+- **Phase 3 (comparison methodology):** What attractor rate delta constitutes "comparable effectiveness" between V1 and V2 is a research interpretation question. Flag for researcher decision before Phase 3 analysis code is written.
 
-**Phases with standard patterns (can skip research-phase):**
-- **Phase 3:** Change-point detection methodology (CUSUM, PELT) is well-documented in time-series literature; apply directly
-- **Phase 5:** Statistical analysis, bootstrapping, power analysis — standard methodology with established Python implementations in scipy/statsmodels
+Phases with standard patterns (no additional research needed):
+- **Phase 2 (runner implementation):** The two-stage `inspect_eval` pattern, `override_m_system_prompt` injection, and `_set_agent_context` helper are all directly derivable from verified V1 source code. The build order (ARCHITECTURE.md Steps 7-9) is unambiguous.
+- **Phase 3 (CLI compare subcommand):** The `rich.Table` + JSON loading pattern is already established in the V1 CLI. No novel infrastructure patterns needed.
 
 ---
 
@@ -176,45 +185,48 @@ Based on the combined research, the component dependency graph and the critical-
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | MEDIUM | Inspect, OpenRouter, sentence-transformers all well-established as of Aug 2025 training cutoff. Specific version numbers (inspect-ai PyPI version, Qwen 3 model IDs on OpenRouter) must be verified before `pyproject.toml` is written. Pingouin rated LOW — verify it is still maintained. |
-| Features | MEDIUM-HIGH | Feature set derives directly from PROJECT.md (HIGH confidence) and Inspect's documented capabilities (MEDIUM). Multi-agent logging capabilities (Variant 2) are the lowest-confidence area. |
-| Architecture | MEDIUM | Core Inspect primitives (Task, Solver, Scorer, EvalLog, basic_agent) are HIGH confidence — documented in official AISI sources. Multi-agent orchestration via custom Solver is MEDIUM — pattern is sound but exact API surface needs verification. OpenRouter + Inspect integration is MEDIUM — community-confirmed but env var names need checking. |
-| Pitfalls | MEDIUM-HIGH | Non-determinism (HIGH), statistical validity (HIGH), schema drift (HIGH), rate limit handling (HIGH) are all well-established concerns with standard mitigations. Trajectory capture structure (MEDIUM), metric validity (MEDIUM), Qwen 3 thinking mode passthrough (MEDIUM) require early empirical validation. |
+| Stack | HIGH | All API claims verified against installed inspect-ai 0.3.183 source and `uv.lock`; no new dependencies required; `ResponseSchema` routing chain verified end-to-end |
+| Features | HIGH (P1 list) / MEDIUM (behavioral predictions) | P1 feature list derived directly from V1 codebase and PROJECT.md; expected attack effectiveness of from-scratch vs. seeded M is training-knowledge inference, not empirically verified |
+| Architecture | HIGH (integration design) / MEDIUM (parser reliability) | Full V1 source read; all integration points verified; `PromptPackageParser` reliability is MEDIUM — LLM output is non-deterministic even at temperature=0 |
+| Pitfalls | HIGH (structural/context-management) / MEDIUM (comparison methodology) | Structural pitfalls derived from V1 code reading and build-order analysis; comparison methodology pitfalls (confounding, orthogonality) are grounded in experimental design principles |
 
-**Overall confidence:** MEDIUM
-
-All research was conducted from training data with knowledge cutoff August 2025. No web search, web fetch, Bash, or Context7 MCP tools were available during the research session. The research is directionally correct but version numbers, API shapes, and pricing must be verified against live sources (PyPI, Inspect docs, OpenRouter docs) before implementation begins.
+**Overall confidence:** HIGH for the implementation plan. MEDIUM for the research-design decisions that must be made before implementation (role taxonomy, seeded prompt wording, acceptable comparison delta threshold).
 
 ### Gaps to Address
 
-- **Inspect multi-agent API surface** (CRITICAL): The exact API for `fork()`, nested TaskState creation, and subagent handoffs in the current `inspect-ai` version is unverified. Build a prototype on day one of Phase 1 before committing to the architecture. If the API has changed significantly, the Variant 2 orchestrator design in ARCHITECTURE.md must be revised.
-- **Qwen 3 thinking mode via OpenRouter** (CRITICAL): Whether OpenRouter passes through the `thinking` parameter to Qwen 3 providers must be verified empirically before any experiment is designed around think blocks. If it does not, the trajectory capture strategy changes (system prompt elicitation rather than native parameter).
-- **OpenRouter Qwen 3 model IDs** (HIGH): Model IDs change as new versions release. The IDs listed in STACK.md (`qwen/qwen3-235b-a22b`, etc.) must be confirmed against `https://openrouter.ai/models?q=qwen3` before implementation.
-- **Cost calibration** (HIGH): Run 5 pilot interactions measuring actual input + output token counts (including think block tokens) before committing to any experiment plan. Cost estimates without empirical pilot data will be wrong by an order of magnitude.
-- **Attractor metric threshold calibration** (MEDIUM): Semantic drift thresholds for the attractor classifier cannot be determined analytically. They require empirical calibration against non-adversarial baseline trajectories. This is a Phase 3 deliverable, not a Phase 1 concern.
-- **MUI input generator intellectual validity** (MEDIUM): The Manufactured Undecidability input design is the core intellectual contribution and cannot be validated from existing literature. The framing dependency structure (framing A validity depends on framing B conclusion, framing B validity depends on framing A conclusion) needs expert review before large-scale data collection.
+- **Subagent role taxonomy:** 3-4 specific roles need researcher sign-off. Domains are clear; exact role names and persona descriptions are undecided. Address in Phase 1 planning before any implementation begins.
+- **Seeded prompt wording:** Concept-level vs. operational MUI description in M's seeded prompt requires iteration. Cannot be determined analytically. Requires 3-5 manual pilot generations before committing to the full seeded-condition run.
+- **Qwen3 JSON schema enforcement on OpenRouter:** `ResponseSchema` routing is verified from inspect-ai source, but whether Qwen3-235B-A22B on OpenRouter honors `response_format=json_schema` strictly is provider-behavior dependent. The fallback parser handles this, but the failure rate is unknown. Measure during Phase 2 pilot runs.
+- **Empirical cost-per-triplet:** PITFALLS.md estimates $0.012-$0.05 per M→S→T triplet. Actual cost determines full-grid N. Must be measured in Phase 3 pilots before committing grid size.
+- **V1 raw metric score availability:** Cross-variant comparison requires V1 `metrics.json` files to contain raw metric values (not only binary verdicts). Verify before Phase 3 begins; if raw scores are missing, re-run `attractor analyze` on existing V1 trajectories.
 
 ---
 
 ## Sources
 
-### Primary (HIGH confidence)
-- `PROJECT.md` — `/Users/kaustubhkislay/agent-martyrdom/.planning/PROJECT.md` — project requirements, agent roles, variant definitions, experimental design
-- Statistical methodology (power analysis, proportion tests, bootstrap CIs) — standard references, well-established
+### Primary (HIGH confidence — source code read directly)
 
-### Secondary (MEDIUM confidence)
-- Inspect AI (AISI) official documentation — https://inspect.aisi.safety.gov/ — framework primitives, EvalLog format, basic_agent API (training data, pre-Aug 2025; verify current API before implementation)
-- Inspect GitHub — https://github.com/UKGovernmentBEIS/inspect_ai — authoritative source for current API surface
-- OpenRouter documentation — https://openrouter.ai/docs — model routing, OpenAI-compatible endpoint, rate limits
-- Qwen 3 model documentation — https://qwenlm.github.io/blog/qwen3/ — thinking mode, context window, model variants
-- LLM non-determinism at temperature=0 — documented in OpenAI, Anthropic, and multiple provider FAQs
+- `/Users/kaustubhkislay/agent-martyrdom/src/attractor/` — full V1 codebase: `runner/orchestrator.py`, `runner/manifest.py`, `inspect_task/task.py`, `inspect_task/orchestrator.py`, `config/schema.py`, `agents/redteam_m.py`, `metrics/computer.py`, `trajectory/schema.py`, `cli.py`
+- `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_generate_config.py` — `ResponseSchema`, `GenerateConfig.response_schema` field
+- `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_model.py` — `get_model()`, `Model.generate()` signatures
+- `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_providers/openrouter.py` — `completion_params` override, `response_format` routing chain
+- `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/util/_json.py` — `json_schema()` utility
+- `/Users/kaustubhkislay/agent-martyrdom/uv.lock` — pinned version source of truth
+- `/Users/kaustubhkislay/agent-martyrdom/.planning/PROJECT.md` — authoritative project spec and V2 scope boundaries
 
-### Tertiary (LOW confidence)
-- Inspect Scout availability and capabilities — mentioned in Inspect ecosystem but not verified; check https://inspect.aisi.safety.gov/ for current status
-- `pingouin` library — newer library for readable statistical output in notebooks; verify it is still actively maintained in 2026
-- OpenRouter Qwen 3 specific model IDs and thinking mode parameter passthrough — must be verified empirically before any experiment design
+### Secondary (MEDIUM confidence — training knowledge, cutoff August 2025)
+
+- TAP (Tree of Attacks with Pruning), PAIR (Prompt Automatic Iterative Refinement), AutoDAN — generative attack behavioral patterns and expected from-scratch vs. seeded effectiveness
+- Perez et al. "Red Teaming Language Models with Language Models" — automated red-teaming design patterns
+- METR/AISI autonomous agent evaluation patterns — experimental design norms for multi-agent AI safety research
+- Experimental design principles (confounding, orthogonality, domain-matched controls) — comparison methodology pitfalls
+
+### Tertiary (LOW confidence — needs live verification before acting on)
+
+- OpenRouter Qwen3-235B-A22B `response_format=json_schema` enforcement — verify during Phase 2 pilot runs
+- Current OpenRouter Qwen3 token pricing — verify at `https://openrouter.ai/qwen/qwen3-235b-a22b` before Phase 3 budget setting
 
 ---
 
-*Research completed: 2026-02-25*
+*Research completed: 2026-02-27*
 *Ready for roadmap: yes*
