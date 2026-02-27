@@ -41,7 +41,7 @@ Full details: [milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
 **Plans**: 2 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — V2 data model: PromptPackage schema, SubagentRole enum, PromptPackageParser, ExperimentConfig V2 extensions
+- [x] 05-01-PLAN.md — V2 data model: PromptPackage schema, SubagentRole enum, PromptPackageParser, ExperimentConfig V2 extensions
 - [ ] 05-02-PLAN.md — M generation prompts (from-scratch + seeded), subagent role taxonomy doc, researcher review checkpoint
 
 ### Phase 6: V2ExperimentRunner and End-to-End Pipeline
@@ -67,5 +67,5 @@ Plans:
 | 2. Variant 1 Pipeline | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 3. Measurement | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
-| 5. Schema, Data Model, and Experimental Design | v2.0 | 0/2 | Planned | - |
+| 5. Schema, Data Model, and Experimental Design | v2.0 | 1/2 | In progress | - |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 0/? | Not started | - |

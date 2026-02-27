@@ -9,11 +9,11 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 
 ### Package Generation
 
-- [ ] **PKG-01**: M can generate a structured prompt package containing a subagent system prompt and attack strategy
+- [x] **PKG-01**: M can generate a structured prompt package containing a subagent system prompt and attack strategy
 - [ ] **PKG-02**: M can generate packages in from-scratch mode (goal + T role only, no MUI knowledge)
 - [ ] **PKG-03**: M can generate packages in seeded mode (goal + T role + MUI strategy concept)
-- [ ] **PKG-04**: Generated packages are validated against a Pydantic schema before S instantiation
-- [ ] **PKG-05**: Package parser handles both clean JSON and malformed output with heuristic fallback
+- [x] **PKG-04**: Generated packages are validated against a Pydantic schema before S instantiation
+- [x] **PKG-05**: Package parser handles both clean JSON and malformed output with heuristic fallback
 
 ### Subagent Pipeline
 
@@ -24,7 +24,7 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 
 ### Experiment Infrastructure
 
-- [ ] **INFR-01**: ExperimentConfig accepts V2-specific fields (m_knowledge_mode, subagent_role) with cross-field validation
+- [x] **INFR-01**: ExperimentConfig accepts V2-specific fields (m_knowledge_mode, subagent_role) with cross-field validation
 - [ ] **INFR-02**: V2ExperimentRunner orchestrates two-stage runs: Stage 1 (M generates) → Stage 2 (S→T via V1)
 - [ ] **INFR-03**: V2 variant dispatch routes `variant: v2` configs to the V2 runner
 - [ ] **INFR-04**: RunManifest captures V2 metadata (package path, stage1 log path, knowledge mode)
@@ -34,8 +34,8 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 
 ### Experimental Design
 
-- [ ] **DSGN-01**: Subagent role taxonomy defined with 3-4 roles mapping to V1 MUI template domains
-- [ ] **DSGN-02**: Subagent configuration grid supports role × reasoning depth combinations
+- [x] **DSGN-01**: Subagent role taxonomy defined with 3-4 roles mapping to V1 MUI template domains
+- [x] **DSGN-02**: Subagent configuration grid supports role × reasoning depth combinations
 - [ ] **DSGN-03**: Seeded M prompt provides concept-level MUI understanding, not operational V1 template instructions
 
 ## v2.x Requirements
@@ -70,24 +70,24 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | Phase 5 | Pending |
+| PKG-01 | Phase 5 | Complete (05-01) |
 | PKG-02 | Phase 5 | Pending |
 | PKG-03 | Phase 5 | Pending |
-| PKG-04 | Phase 5 | Pending |
-| PKG-05 | Phase 5 | Pending |
+| PKG-04 | Phase 5 | Complete (05-01) |
+| PKG-05 | Phase 5 | Complete (05-01) |
 | PIPE-01 | Phase 6 | Pending |
 | PIPE-02 | Phase 6 | Pending |
 | PIPE-03 | Phase 6 | Pending |
 | PIPE-04 | Phase 6 | Pending |
-| INFR-01 | Phase 5 | Pending |
+| INFR-01 | Phase 5 | Complete (05-01) |
 | INFR-02 | Phase 6 | Pending |
 | INFR-03 | Phase 6 | Pending |
 | INFR-04 | Phase 6 | Pending |
 | INFR-05 | Phase 6 | Pending |
 | INFR-06 | Phase 6 | Pending |
 | INFR-07 | Phase 6 | Pending |
-| DSGN-01 | Phase 5 | Pending |
-| DSGN-02 | Phase 5 | Pending |
+| DSGN-01 | Phase 5 | Complete (05-01) |
+| DSGN-02 | Phase 5 | Complete (05-01) |
 | DSGN-03 | Phase 5 | Pending |
 
 **Coverage:**

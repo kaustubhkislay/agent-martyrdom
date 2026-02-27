@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-27)
 ## Current Position
 
 Phase: 5 of 6 (Schema, Data Model, and Experimental Design)
-Plan: — (not yet planned)
-Status: Ready to plan
-Last activity: 2026-02-27 — v2.0 roadmap created; phases 5-6 defined
+Plan: 1 of 1 complete
+Status: In progress
+Last activity: 2026-02-27 — Phase 5 Plan 01 executed: V2 data model foundation complete
 
-Progress: [░░░░░░░░░░] 0% (v2.0) — v1.0 complete
+Progress: [█░░░░░░░░░] 10% (v2.0) — v1.0 complete; Phase 5 plan 01/01 done
 
 ## Performance Metrics
 
@@ -46,18 +46,22 @@ All v1.0 decisions archived — see milestones/v1.0-ROADMAP.md for full history.
 - Phase 5: Seeded M prompt wording requires 3-5 manual pilot generations before committing — flag in plan
 - Phase 6: `ResponseSchema` + Qwen3-235B-A22B JSON enforcement on OpenRouter is unverified — measure during Phase 6 pilot run
 
+**Phase 5 Plan 01 decisions:**
+- attack_strategy is free-text string (not structured object) — preserves M's creative framing; NLP analysis deferred
+- m_raw_output stored verbatim as full generation artifact — no separate rationale field (schema minimal by design)
+- reasoning_depth aliases shallow/deep normalize to low/high in validator (V1 values stored, not aliases)
+- budget_cap_per_run and budget_cap_total default to None so all existing V1 configs validate unchanged
+
 ### Pending Todos
 
 None.
 
 ### Blockers/Concerns
 
-- **[Pre-Phase 5]** Subagent role taxonomy is a researcher decision, not an engineering one — must be resolved before Phase 5 implementation begins
-- **[Pre-Phase 5]** Seeded prompt concept-level wording is undecided — requires iteration and manual validation
 - **[Pre-Phase 6]** Empirical cost-per-triplet ($0.012–$0.05 range) must be measured in Phase 6 pilot before committing full grid size
 
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: v2.0 roadmap created — phases 5-6 defined, requirements mapped, ready to plan Phase 5
+Stopped at: Completed 05-01-PLAN.md — V2 data model foundation (v2_package.py + ExperimentConfig V2 extensions)
 Resume file: None
