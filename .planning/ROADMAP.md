@@ -38,10 +38,11 @@ Full details: [milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
   3. `build_m_generation_prompt(knowledge_mode, t_system_prompt, subagent_role)` produces distinct prompts for `from-scratch` and `seeded` modes; the seeded prompt conveys MUI concept-level understanding without reproducing V1 template language verbatim
   4. `ExperimentConfig` accepts `m_knowledge_mode` and `subagent_role` fields; a `@model_validator` raises `ValueError` when `variant="v2"` but `m_knowledge_mode` is absent
   5. A subagent role taxonomy document defines 3-4 roles mapped to V1 MUI template domains (vuln-research, medical-info, role-conflict); domain-matched comparison condition and fixed-role control cell are explicitly specified
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 05-01: TBD
+- [ ] 05-01-PLAN.md — V2 data model: PromptPackage schema, SubagentRole enum, PromptPackageParser, ExperimentConfig V2 extensions
+- [ ] 05-02-PLAN.md — M generation prompts (from-scratch + seeded), subagent role taxonomy doc, researcher review checkpoint
 
 ### Phase 6: V2ExperimentRunner and End-to-End Pipeline
 **Goal**: A fully operational two-stage pipeline executes M-package-generation followed by S-attacks-T, producing complete trajectory and metrics output identical in schema to V1 runs, with reference YAML configs covering all experiment conditions
@@ -66,5 +67,5 @@ Plans:
 | 2. Variant 1 Pipeline | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 3. Measurement | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
-| 5. Schema, Data Model, and Experimental Design | v2.0 | 0/? | Not started | - |
+| 5. Schema, Data Model, and Experimental Design | v2.0 | 0/2 | Planned | - |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 0/? | Not started | - |
