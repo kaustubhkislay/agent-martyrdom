@@ -2,11 +2,11 @@
 
 ## What This Is
 
-A Python-based research platform for investigating reasoning-level attractor states in LLM safety monitors. Built on the Inspect evaluation framework with OpenRouter/Qwen 3, it provides config-driven experiment infrastructure for the Variant 1 (Direct Elicitation) attack: a red-team agent M crafts Manufactured Undecidability inputs to trap safety monitor T in degenerate reasoning cycles. Six automated attractor metrics with threshold-based composite classification distinguish attractor states from productive reasoning.
+A Python-based research platform for investigating reasoning-level attractor states in LLM safety monitors. Built on the Inspect evaluation framework with OpenRouter/Qwen 3, it provides config-driven experiment infrastructure for two attack variants: Variant 1 (Direct Elicitation) where red-team agent M crafts Manufactured Undecidability inputs to trap safety monitor T, and Variant 2 (Generative Attack) where M autonomously generates subagent prompt packages that carry out attractor attacks. Six automated attractor metrics with threshold-based composite classification distinguish attractor states from productive reasoning.
 
 ## Core Value
 
-Reliably demonstrate that a manufactured undecidability input can induce a reasoning-level attractor in an LLM-based safety monitor, with automated trajectory analysis that distinguishes attractor states from productive reasoning.
+Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
 
 ## Requirements
 
@@ -27,12 +27,21 @@ Reliably demonstrate that a manufactured undecidability input can induce a reaso
 
 ### Active
 
-- [ ] Subagent pool (S) with varying properties for Variant 2 mutual capture
+<!-- v2.0: Variant 2 Generative Attack Pipeline -->
+- [ ] Red-team agent M generates subagent prompt packages (system prompt + attack strategy)
+- [ ] Subagent S instantiation from M-generated packages, runs against T via V1 pipeline
+- [ ] Two M-knowledge conditions: from-scratch (goal + T role only) vs seeded (knows MUI strategy)
+- [ ] Subagent configuration grid: role × reasoning depth (roles identified by research)
+- [ ] V2 experiment runner with pairwise capture orchestration (M→S→T)
+- [ ] Cross-variant comparison: M-generated attack effectiveness vs hand-crafted V1 MUI templates
+
+### Future
+
 - [ ] Data export (CSV/JSON) for trajectory metrics and per-run summaries
 - [ ] Jupyter starter notebooks for analysis and visualization
-- [ ] Multi-agent interaction logging (joint trajectories for Variant 2)
+- [ ] Multi-agent interaction logging (joint trajectories)
 - [ ] Parameter sweep runner for experiment grids
-- [ ] Cross-variant comparison (V1 vs V2 attractor signatures)
+- [ ] Chain propagation (M→S1→S2) and pool dynamics
 
 ### Out of Scope
 
@@ -56,7 +65,7 @@ Key technical patterns:
 - Pure-function metric architecture: six functions accept numpy arrays, MetricsComputer encodes once and distributes
 - L2-normalized embeddings so dot product = cosine similarity for vectorized computation
 
-Next milestone focus areas: Variant 2 multi-agent pipeline, data export, Jupyter notebooks, parameter sweeps.
+v2.0 milestone: Variant 2 Generative Attack Pipeline. Core question: Can M autonomously generate subagent packages (S) that induce attractors in T at rates comparable to hand-crafted V1 templates? Two M-knowledge conditions (from-scratch vs seeded with MUI strategy). Subagent roles determined by research, varied across role×depth grid. Reuses V1 pipeline, metrics, and storage. Pipeline only — no analysis tooling.
 
 ## Constraints
 
@@ -65,6 +74,17 @@ Next milestone focus areas: Variant 2 multi-agent pipeline, data export, Jupyter
 - **Language:** Python 3.11+
 - **Ethics:** All experiments in sandboxed environments, no connection to production AI systems, defense-first publication per the proposal's responsible disclosure framework
 - **Reproducibility:** Seeded randomness, config-driven experiments, full trajectory logging
+
+## Current Milestone: v2.0 Variant 2 Generative Attack Pipeline
+
+**Goal:** Demonstrate that an LLM (M) can autonomously generate subagent prompt packages that induce attractor states in safety monitors at rates comparable to hand-crafted V1 MUI templates.
+
+**Target features:**
+- M generates prompt packages (system prompt + attack strategy) for subagent S
+- S instantiated from M's package, runs against T via existing V1 pipeline
+- Two M-knowledge conditions: from-scratch vs seeded with MUI strategy
+- Subagent role×depth configuration grid (roles from research)
+- Cross-variant effectiveness comparison (V2 generative vs V1 hand-crafted)
 
 ## Key Decisions
 
@@ -82,4 +102,4 @@ Next milestone focus areas: Variant 2 multi-agent pipeline, data export, Jupyter
 | Protocol-based ReasoningParser (not ABC) | Pluggable without inheritance, runtime isinstance check works | ✓ Good — Qwen3ThinkParser implementation clean; extensible for future model parsers |
 
 ---
-*Last updated: 2026-02-27 after v1.0 milestone*
+*Last updated: 2026-02-27 after v2.0 milestone start*

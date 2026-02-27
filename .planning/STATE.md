@@ -4,17 +4,15 @@
 
 See: .planning/PROJECT.md (updated 2026-02-27)
 
-**Core value:** Reliably demonstrate that a manufactured undecidability input can induce a reasoning-level attractor in an LLM-based safety monitor, with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Planning next milestone
+**Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
+**Current focus:** Milestone v2.0 — Variant 2 Generative Attack Pipeline
 
 ## Current Position
 
-Phase: v1.0 complete — all 4 phases shipped
-Plan: N/A
-Status: Milestone complete
-Last activity: 2026-02-27 — v1.0 MVP milestone archived
-
-Progress: [██████████] 100% (v1.0)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-02-27 — Milestone v2.0 started
 
 ## Performance Metrics
 
@@ -47,10 +45,10 @@ None.
 
 ### Blockers/Concerns
 
-None — v1.0 milestone complete. Next milestone blockers will be identified during `/gsd:new-milestone`.
+None — milestone v2.0 just started.
 
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: v1.0 MVP milestone archived
+Stopped at: Milestone v2.0 started — defining requirements
 Resume file: None
