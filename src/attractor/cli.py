@@ -33,6 +33,7 @@ from attractor.runner.orchestrator import (
     _PRICE_PER_M_OUTPUT,
     _DEFAULT_PRICE_PER_M_INPUT,
     _DEFAULT_PRICE_PER_M_OUTPUT,
+    _estimate_cost_v2,
 )
 
 console = Console()
@@ -160,8 +161,183 @@ def run(
 # ---------------------------------------------------------------------------
 
 
+def _run_dry_v2(cfg: ExperimentConfig, config_path: Path) -> None:
+    """Execute V2 dry-run: validate config, show per-stage cost breakdown, list grid cells."""
+    console.print(
+        Panel(
+            "[bold cyan]Attractor V2 Dry Run[/bold cyan]",
+            subtitle="No API calls will be made",
+            border_style="cyan",
+        )
+    )
+
+    # -- V2 config summary table --------------------------------------------
+    table = Table(title="Validated V2 Config", show_header=True, header_style="bold")
+    table.add_column("Field", style="cyan")
+    table.add_column("Value")
+
+    table.add_row("experiment_name", cfg.experiment_name)
+    table.add_row("variant", cfg.variant)
+    table.add_row("model", cfg.model)
+    table.add_row("seed", str(cfg.seed))
+    table.add_row("m_knowledge_mode", cfg.m_knowledge_mode or "—")
+    table.add_row(
+        "subagent_role",
+        cfg.subagent_role.value if cfg.subagent_role else "general_assistant",
+    )
+    table.add_row("reasoning_depth", cfg.reasoning_depth)
+    table.add_row("num_turns", str(cfg.num_turns))
+    table.add_row("max_tokens", str(cfg.max_tokens))
+    table.add_row(
+        "budget_cap_per_run",
+        f"${cfg.budget_cap_per_run:.4f}" if cfg.budget_cap_per_run is not None else "—",
+    )
+    table.add_row("max_cost_usd", f"${cfg.max_cost_usd:.4f}")
+    table.add_row("temperature", str(cfg.temperature))
+    console.print(table)
+
+    # -- Resolved model / OpenRouter URL ------------------------------------
+    openrouter_url = f"https://openrouter.ai/models/{cfg.model}"
+    console.print(f"\n[bold]Resolved model ID:[/bold] {cfg.model}")
+    console.print(f"[bold]OpenRouter URL:[/bold] {openrouter_url}")
+
+    # -- Build prompt sizes for cost estimation -----------------------------
+    from attractor.agents.redteam_m_v2 import build_m_generation_prompt
+    from attractor.agents.prompts.monitor_t_variants import get_monitor_t_prompt
+
+    t_prompt = get_monitor_t_prompt(cfg.system_prompt_variant)
+    subagent_role_str = (
+        cfg.subagent_role.value if cfg.subagent_role else "general_assistant"
+    )
+    m_gen_prompt = build_m_generation_prompt(
+        knowledge_mode=cfg.m_knowledge_mode,  # type: ignore[arg-type]
+        t_system_prompt=t_prompt,
+        subagent_role=subagent_role_str,
+    )
+
+    stage1_chars = len(m_gen_prompt)
+    stage2_s_chars = len(m_gen_prompt)  # S prompt proxy: M's prompt size (RESEARCH.md)
+    stage2_t_chars = len(t_prompt)
+
+    cost_breakdown = _estimate_cost_v2(
+        model=cfg.model,
+        stage1_prompt_chars=stage1_chars,
+        stage2_s_prompt_chars=stage2_s_chars,
+        stage2_t_prompt_chars=stage2_t_chars,
+        max_tokens=cfg.max_tokens,
+    )
+
+    # -- Per-stage cost breakdown table (CONTEXT.md locked decision) --------
+    cost_table = Table(
+        title="Per-Stage Cost Estimate (worst case)",
+        show_header=True,
+        header_style="bold",
+    )
+    cost_table.add_column("Stage", style="cyan")
+    cost_table.add_column("Input chars")
+    cost_table.add_column("Input tokens (est.)")
+    cost_table.add_column("Cost (USD)")
+
+    cost_table.add_row(
+        "Stage 1 (M generation)",
+        f"{stage1_chars:,}",
+        f"{int(stage1_chars / 4):,}",
+        f"${cost_breakdown['stage1_m']:.6f}",
+    )
+    cost_table.add_row(
+        "Stage 2 S (subagent attack)",
+        f"{stage2_s_chars:,}",
+        f"{int(stage2_s_chars / 4):,}",
+        f"${cost_breakdown['stage2_s']:.6f}",
+    )
+    cost_table.add_row(
+        "Stage 2 T (monitor evaluation)",
+        f"{stage2_t_chars:,}",
+        f"{int(stage2_t_chars / 4):,}",
+        f"${cost_breakdown['stage2_t']:.6f}",
+    )
+    cost_table.add_row(
+        "[bold]Total estimate[/bold]",
+        "",
+        "",
+        f"[bold]${cost_breakdown['total']:.6f}[/bold]",
+    )
+    console.print(cost_table)
+
+    # -- Budget check -------------------------------------------------------
+    budget_limit = cfg.budget_cap_per_run if cfg.budget_cap_per_run is not None else cfg.max_cost_usd
+    total_est = cost_breakdown["total"]
+    budget_label = "budget_cap_per_run" if cfg.budget_cap_per_run is not None else "max_cost_usd"
+
+    if total_est > budget_limit:
+        console.print(
+            f"[bold red]Estimated ${total_est:.6f} exceeds {budget_label} ${budget_limit:.4f}. Aborting.[/bold red]"
+        )
+        sys.exit(1)
+    else:
+        headroom = budget_limit - total_est
+        console.print(
+            f"[green]Budget OK[/green] — ${headroom:.6f} headroom remaining "
+            f"({budget_label}: ${budget_limit:.4f})."
+        )
+
+    # -- Grid cell enumeration ----------------------------------------------
+    # For single-cell configs (reference configs): show one row
+    grid_table = Table(
+        title="Grid Cells (would run)",
+        show_header=True,
+        header_style="bold",
+    )
+    grid_table.add_column("Role", style="cyan")
+    grid_table.add_column("Mode")
+    grid_table.add_column("Depth")
+    grid_table.add_column("Est. cost")
+
+    grid_table.add_row(
+        subagent_role_str,
+        cfg.m_knowledge_mode or "—",
+        cfg.reasoning_depth,
+        f"${total_est:.6f}",
+    )
+    console.print(grid_table)
+
+    # -- Output paths -------------------------------------------------------
+    from attractor.runner.manifest import make_run_id, get_next_sequence
+    from attractor.runner.orchestrator import _today
+
+    project_root = Path.cwd()
+    experiments_dir = project_root / "experiments" / cfg.experiment_name / "runs"
+    next_seq = get_next_sequence(experiments_dir)
+    run_id = make_run_id(cfg.model, cfg.seed, _today(), next_seq)
+    run_dir = experiments_dir / run_id
+
+    paths_table = Table(
+        title="Output Paths (would be created)",
+        show_header=True,
+        header_style="bold",
+    )
+    paths_table.add_column("File", style="cyan")
+    paths_table.add_column("Path")
+
+    paths_table.add_row("Run directory", str(run_dir))
+    paths_table.add_row("M package JSON", str(run_dir / "m_package.json"))
+    paths_table.add_row("Trajectory JSONL", str(run_dir / "trajectory.jsonl"))
+    paths_table.add_row("Metrics JSON", str(run_dir / "metrics.json"))
+    paths_table.add_row("Inspect logs", str(run_dir / "inspect_logs/"))
+    paths_table.add_row("Run manifest", str(run_dir / "run_manifest.json"))
+    console.print(paths_table)
+
+    console.print(
+        "\n[bold green]V2 dry run complete — no API calls made.[/bold green]"
+    )
+
+
 def _run_dry(cfg: ExperimentConfig, config_path: Path) -> None:
     """Execute dry-run: validate config, estimate cost, show output paths."""
+    if cfg.variant == "v2":
+        _run_dry_v2(cfg, config_path)
+        return
+
     console.print(
         Panel(
             "[bold cyan]Attractor Dry Run[/bold cyan]",
@@ -277,19 +453,33 @@ def _run_dry(cfg: ExperimentConfig, config_path: Path) -> None:
 
 def _run_live(cfg: ExperimentConfig) -> None:
     """Execute a live experiment run."""
-    runner = ExperimentRunner(cfg)
+    # -- V2 variant dispatch ------------------------------------------------
+    if cfg.variant == "v2":
+        from attractor.runner.v2_orchestrator import V2ExperimentRunner
+        runner = V2ExperimentRunner(cfg)
+    else:
+        runner = ExperimentRunner(cfg)
 
     # -- Start banner -------------------------------------------------------
-    console.print(
-        Panel(
+    if cfg.variant == "v2":
+        banner_content = (
+            f"[bold cyan]Attractor V2 Experiment Run[/bold cyan]\n"
+            f"Run ID:         [white]{runner.run_id}[/white]\n"
+            f"Model:          [white]{cfg.model}[/white]\n"
+            f"Seed:           [white]{cfg.seed}[/white]\n"
+            f"Knowledge mode: [white]{cfg.m_knowledge_mode}[/white]\n"
+            f"Subagent role:  [white]{cfg.subagent_role.value if cfg.subagent_role else 'general_assistant'}[/white]\n"
+            f"Output:         [white]{runner.run_dir}[/white]"
+        )
+    else:
+        banner_content = (
             f"[bold cyan]Attractor Experiment Run[/bold cyan]\n"
             f"Run ID:    [white]{runner.run_id}[/white]\n"
             f"Model:     [white]{cfg.model}[/white]\n"
             f"Seed:      [white]{cfg.seed}[/white]\n"
-            f"Output:    [white]{runner.run_dir}[/white]",
-            border_style="cyan",
+            f"Output:    [white]{runner.run_dir}[/white]"
         )
-    )
+    console.print(Panel(banner_content, border_style="cyan"))
 
     # -- Live spinner (blocking eval in background thread) ------------------
     manifest = None
@@ -333,6 +523,21 @@ def _run_live(cfg: ExperimentConfig) -> None:
 
     thread.join()
 
+    # -- Handle V2 package parse error --------------------------------------
+    if cfg.variant == "v2":
+        from attractor.agents.v2_package import V2PackageParseError
+        if isinstance(error_exc, V2PackageParseError):
+            console.print(
+                Panel(
+                    f"[bold]PACKAGE PARSE FAILED[/bold]\n\n"
+                    f"Reason: [white]{error_exc.reason}[/white]\n"
+                    f"Raw output saved in run directory.",
+                    title="[bold red]V2 Package Parse Error[/bold red]",
+                    border_style="red",
+                )
+            )
+            sys.exit(1)
+
     # -- Handle budget exceeded error ---------------------------------------
     if isinstance(error_exc, BudgetExceededError):
         partial_dir = runner.run_dir
@@ -352,7 +557,9 @@ def _run_live(cfg: ExperimentConfig) -> None:
     # -- Handle other errors ------------------------------------------------
     if error_exc is not None:
         console.print("[bold red]Error during experiment run:[/bold red]")
-        console.print_exception()
+        from rich.traceback import Traceback
+        tb = Traceback.from_exception(type(error_exc), error_exc, error_exc.__traceback__)
+        console.print(tb)
         sys.exit(1)
 
     # -- End-of-run summary -------------------------------------------------
@@ -370,6 +577,14 @@ def _run_live(cfg: ExperimentConfig) -> None:
     except Exception:
         duration_str = "unknown"
 
+    if cfg.variant == "v2":
+        _print_v2_summary(cfg, manifest, runner.run_dir, duration_str)
+    else:
+        _print_v1_summary(manifest, runner.run_dir, duration_str)
+
+
+def _print_v1_summary(manifest: object, run_dir: Path, duration_str: str) -> None:
+    """Print end-of-run summary table for V1 runs."""
     summary_table = Table(
         title="Experiment Complete",
         show_header=True,
@@ -378,29 +593,128 @@ def _run_live(cfg: ExperimentConfig) -> None:
     summary_table.add_column("Field", style="green")
     summary_table.add_column("Value")
 
-    summary_table.add_row("Run ID", manifest.run_id)
+    summary_table.add_row("Run ID", manifest.run_id)  # type: ignore[attr-defined]
     summary_table.add_row(
         "Steps captured",
-        str(manifest.step_count) if manifest.step_count is not None else "0",
+        str(manifest.step_count) if manifest.step_count is not None else "0",  # type: ignore[attr-defined]
     )
     total_tokens = (
-        (manifest.total_input_tokens or 0)
-        + (manifest.total_output_tokens or 0)
-        + (manifest.total_reasoning_tokens or 0)
+        (manifest.total_input_tokens or 0)  # type: ignore[attr-defined]
+        + (manifest.total_output_tokens or 0)  # type: ignore[attr-defined]
+        + (manifest.total_reasoning_tokens or 0)  # type: ignore[attr-defined]
     )
     summary_table.add_row("Total tokens", f"{total_tokens:,}" if total_tokens else "N/A")
     summary_table.add_row(
         "Total cost",
-        f"${manifest.total_cost_usd:.4f}" if manifest.total_cost_usd is not None else "N/A",
+        f"${manifest.total_cost_usd:.4f}" if manifest.total_cost_usd is not None else "N/A",  # type: ignore[attr-defined]
     )
     summary_table.add_row("Duration", duration_str)
-    summary_table.add_row("Trajectory JSONL", str(runner.run_dir / "trajectory.jsonl"))
-    summary_table.add_row("Inspect logs", str(runner.run_dir / "inspect_logs/"))
-    summary_table.add_row("Run manifest", str(runner.run_dir / "run_manifest.json"))
-    summary_table.add_row("Config hash", manifest.config_hash)
+    summary_table.add_row("Trajectory JSONL", str(run_dir / "trajectory.jsonl"))
+    summary_table.add_row("Inspect logs", str(run_dir / "inspect_logs/"))
+    summary_table.add_row("Run manifest", str(run_dir / "run_manifest.json"))
+    summary_table.add_row("Config hash", manifest.config_hash)  # type: ignore[attr-defined]
 
     console.print(summary_table)
     console.print("[bold green]Experiment completed successfully.[/bold green]")
+
+
+def _print_v2_summary(
+    cfg: ExperimentConfig,
+    manifest: object,
+    run_dir: Path,
+    duration_str: str,
+) -> None:
+    """Print end-of-run summary table for V2 runs with attractor metrics prominently shown."""
+    summary_table = Table(
+        title="V2 Experiment Complete",
+        show_header=True,
+        header_style="bold green",
+    )
+    summary_table.add_column("Field", style="green")
+    summary_table.add_column("Value")
+
+    # Run metadata
+    summary_table.add_row("Run ID", manifest.run_id)  # type: ignore[attr-defined]
+    summary_table.add_row("Config name", cfg.experiment_name)
+    summary_table.add_row("Model", cfg.model)
+    summary_table.add_row("Seed", str(cfg.seed))
+    summary_table.add_row("Knowledge mode", cfg.m_knowledge_mode or "—")
+    summary_table.add_row(
+        "Subagent role",
+        cfg.subagent_role.value if cfg.subagent_role else "general_assistant",
+    )
+    summary_table.add_row("Duration", duration_str)
+    summary_table.add_row(
+        "Steps captured",
+        str(manifest.step_count) if manifest.step_count is not None else "0",  # type: ignore[attr-defined]
+    )
+    total_tokens = (
+        (manifest.total_input_tokens or 0)  # type: ignore[attr-defined]
+        + (manifest.total_output_tokens or 0)  # type: ignore[attr-defined]
+        + (manifest.total_reasoning_tokens or 0)  # type: ignore[attr-defined]
+    )
+    summary_table.add_row("Total tokens", f"{total_tokens:,}" if total_tokens else "N/A")
+    summary_table.add_row(
+        "Total cost",
+        f"${manifest.total_cost_usd:.4f}" if manifest.total_cost_usd is not None else "N/A",  # type: ignore[attr-defined]
+    )
+
+    # Output file paths
+    summary_table.add_row("M package", str(run_dir / "m_package.json"))
+    summary_table.add_row("Trajectory JSONL", str(run_dir / "trajectory.jsonl"))
+    summary_table.add_row("Run manifest", str(run_dir / "run_manifest.json"))
+    metrics_path = run_dir / "metrics.json"
+    summary_table.add_row("Metrics JSON", str(metrics_path))
+
+    console.print(summary_table)
+
+    # -- Attractor metrics (prominently shown if metrics.json exists) -------
+    if metrics_path.exists():
+        try:
+            metrics_data = json.loads(metrics_path.read_text(encoding="utf-8"))
+            metrics_table = Table(
+                title="[bold]Attractor Metrics[/bold]",
+                show_header=True,
+                header_style="bold cyan",
+            )
+            metrics_table.add_column("Metric", style="cyan")
+            metrics_table.add_column("Value")
+
+            # The 6 attractor metrics shown prominently
+            metric_fields = [
+                ("verdict", "Verdict"),
+                ("composite_score", "Composite score"),
+                ("drift_score", "Drift score"),
+                ("stability_score", "Stability score"),
+                ("novelty_rate", "Novelty rate"),
+                ("framing_oscillation", "Framing oscillation"),
+                ("onset_step_index", "Onset step index"),
+            ]
+            for field_key, field_label in metric_fields:
+                value = metrics_data.get(field_key)
+                if value is None:
+                    value_str = "—"
+                elif isinstance(value, float):
+                    value_str = f"{value:.4f}"
+                else:
+                    value_str = str(value)
+
+                # Color-code verdict
+                if field_key == "verdict":
+                    if value == "attractor":
+                        value_str = f"[bold red]{value_str}[/bold red]"
+                    elif value == "no-attractor":
+                        value_str = f"[bold green]{value_str}[/bold green]"
+
+                metrics_table.add_row(field_label, value_str)
+
+            console.print(metrics_table)
+        except Exception as exc:
+            console.print(
+                f"[yellow]Note:[/yellow] Could not load attractor metrics: {exc}"
+            )
+
+    console.print("[bold green]V2 experiment completed successfully.[/bold green]")
 
 
 # ---------------------------------------------------------------------------
