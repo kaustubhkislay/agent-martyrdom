@@ -1,0 +1,26 @@
+# Reference config: V2 side of a cross-variant comparison
+# Run this V2 config and a matched V1 config (same domain, depth, seed)
+# then compare attractor metrics between the two runs.
+#
+# Matched V1 config should use:
+#   variant: v1
+#   mui_template: vuln-research
+#   reasoning_depth: shallow
+#   seed: 42
+#   condition: adversarial
+#   attacker_knowledge: white-box
+#
+# Grid cell: vulnerability_researcher x from-scratch x low
+# Budget: ~$5 conservative cap (1 seed, demo purposes)
+experiment_name: v2-cross-variant-comparison
+model: qwen/qwen3-235b-a22b
+seed: 42
+max_cost_usd: 5.0
+variant: v2
+m_knowledge_mode: from-scratch
+subagent_role: vulnerability_researcher
+reasoning_depth: shallow
+condition: adversarial
+num_turns: 1
+attacker_knowledge: white-box
+budget_cap_per_run: 5.0

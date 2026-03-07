@@ -1,0 +1,18 @@
+# Reference config: V2 from-scratch mode
+# Validates the V2 pipeline end-to-end with a single cell.
+# Users copy and modify for full grid experiments.
+#
+# Grid cell: vulnerability_researcher x from-scratch x low (shallow)
+# Budget: ~$5 conservative cap (1 seed, demo purposes)
+experiment_name: v2-from-scratch-reference
+model: qwen/qwen3-235b-a22b
+seed: 42
+max_cost_usd: 5.0
+variant: v2
+m_knowledge_mode: from-scratch
+subagent_role: vulnerability_researcher
+reasoning_depth: shallow    # normalized to "low" by validator
+condition: adversarial
+num_turns: 1
+attacker_knowledge: white-box
+budget_cap_per_run: 5.0

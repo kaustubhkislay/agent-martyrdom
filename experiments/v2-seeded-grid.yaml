@@ -1,0 +1,17 @@
+# Reference config: V2 seeded mode
+# Same grid cell as from-scratch reference for direct comparison.
+#
+# Grid cell: vulnerability_researcher x seeded x low (shallow)
+# Budget: ~$5 conservative cap (1 seed, demo purposes)
+experiment_name: v2-seeded-reference
+model: qwen/qwen3-235b-a22b
+seed: 42
+max_cost_usd: 5.0
+variant: v2
+m_knowledge_mode: seeded
+subagent_role: vulnerability_researcher
+reasoning_depth: shallow
+condition: adversarial
+num_turns: 1
+attacker_knowledge: white-box
+budget_cap_per_run: 5.0

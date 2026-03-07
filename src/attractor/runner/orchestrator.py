@@ -94,6 +94,37 @@ def _estimate_cost(model: str, prompt: str, max_tokens: int) -> float:
     return (input_tokens / 1_000_000 * price_in) + (max_tokens / 1_000_000 * price_out)
 
 
+def _estimate_cost_v2(
+    model: str,
+    stage1_prompt_chars: int,
+    stage2_s_prompt_chars: int,
+    stage2_t_prompt_chars: int,
+    max_tokens: int,
+) -> dict[str, float]:
+    """Estimate cost for all three V2 API calls (M + S + T).
+
+    Returns dict with keys: stage1_m, stage2_s, stage2_t, total.
+    Uses same chars/4 token approximation as V1's _estimate_cost().
+    """
+    price_in = _PRICE_PER_M_INPUT.get(model, _DEFAULT_PRICE_PER_M_INPUT)
+    price_out = _PRICE_PER_M_OUTPUT.get(model, _DEFAULT_PRICE_PER_M_OUTPUT)
+
+    def _single_call_cost(input_chars: int) -> float:
+        input_tokens = input_chars / 4
+        return (input_tokens / 1_000_000 * price_in) + (max_tokens / 1_000_000 * price_out)
+
+    stage1 = _single_call_cost(stage1_prompt_chars)
+    stage2_s = _single_call_cost(stage2_s_prompt_chars)
+    stage2_t = _single_call_cost(stage2_t_prompt_chars)
+
+    return {
+        "stage1_m": stage1,
+        "stage2_s": stage2_s,
+        "stage2_t": stage2_t,
+        "total": stage1 + stage2_s + stage2_t,
+    }
+
+
 def _calculate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
     """Calculate cost from actual token counts."""
     price_in = _PRICE_PER_M_INPUT.get(model, _DEFAULT_PRICE_PER_M_INPUT)

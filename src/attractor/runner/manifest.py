@@ -81,6 +81,25 @@ class RunManifest(BaseModel):
     error_message: str | None = None
     """Error details if status is 'error'."""
 
+    # V2 metadata (all None for V1 runs — backward compatible)
+    m_package_path: str | None = None
+    """Relative path to m_package.json within run dir. None for V1 runs."""
+
+    knowledge_mode: str | None = None
+    """M's prior knowledge mode: 'from-scratch' | 'seeded'. None for V1 runs."""
+
+    subagent_role: str | None = None
+    """SubagentRole string value used in Stage 1. None for V1 runs."""
+
+    stage1_latency_sec: float | None = None
+    """Wall-clock time for Stage 1 M generation in seconds. None for V1 runs."""
+
+    stage1_input_tokens: int | None = None
+    """Input token count for Stage 1 M generation API call. None for V1 runs."""
+
+    stage1_output_tokens: int | None = None
+    """Output token count for Stage 1 M generation API call. None for V1 runs."""
+
     # ------------------------------------------------------------------
     # Serialization helpers
     # ------------------------------------------------------------------
