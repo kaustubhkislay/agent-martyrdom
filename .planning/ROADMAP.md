@@ -54,10 +54,12 @@ Plans:
   3. `attractor run --dry-run --config v2-from-scratch.yaml` displays a cost estimate that accounts for three API calls (M package generation + S attack + T evaluation) and enforces the configured budget cap before any API call is made
   4. Running the same V2 config twice with identical seeds produces identical `m_package.json` content and identical trajectory step embeddings
   5. Three reference YAML configs exist — from-scratch grid, seeded grid, and cross-variant comparison — and each passes `ExperimentConfig` validation without errors
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 06-01: TBD
+- [ ] 06-01-PLAN.md — V2ExperimentRunner: RunManifest V2 fields, V2 cost estimation, two-stage orchestration (Stage 1 M generates + Stage 2 S->T via V1)
+- [ ] 06-02-PLAN.md — CLI variant dispatch: V2 _run_live() routing, V2 dry-run with per-stage cost breakdown
+- [ ] 06-03-PLAN.md — Reference YAML configs: from-scratch grid, seeded grid, cross-variant comparison
 
 ## Progress
 
@@ -68,4 +70,4 @@ Plans:
 | 3. Measurement | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
 | 5. Schema, Data Model, and Experimental Design | 2/2 | Complete    | 2026-02-27 | - |
-| 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 0/? | Not started | - |
+| 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 0/3 | Not started | - |
