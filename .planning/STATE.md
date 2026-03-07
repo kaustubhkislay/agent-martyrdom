@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-27)
 ## Current Position
 
 Phase: 6 of 6 (V2ExperimentRunner and End-to-End Pipeline)
-Plan: 3 of N complete
+Plan: 1 of 3 complete
 Status: In progress
-Last activity: 2026-03-07 — Phase 6 Plan 03 executed: V2 reference experiment configs (from-scratch, seeded, cross-variant comparison)
+Last activity: 2026-03-07 — Phase 6 Plan 01 executed: V2ExperimentRunner with two-stage pipeline, RunManifest V2 fields, _estimate_cost_v2
 
 Progress: [████░░░░░░] 30% (v2.0) — v1.0 complete; Phase 5 complete; Phase 6 plan 03/N in progress
 
@@ -34,6 +34,7 @@ Progress: [████░░░░░░] 30% (v2.0) — v1.0 complete; Phase 5
 
 *Updated after each plan completion*
 | Phase 06-v2experimentrunner-and-end-to-end-pipeline P03 | 5 | 1 tasks | 3 files |
+| Phase 06-v2experimentrunner-and-end-to-end-pipeline P01 | 4 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -60,6 +61,8 @@ All v1.0 decisions archived — see milestones/v1.0-ROADMAP.md for full history.
 - Researcher reviewed and approved seeded prompt wording and subagent role taxonomy design via human checkpoint
 - [Phase 06]: All three reference configs use vulnerability_researcher role: maps directly to V1 vuln-research domain for meaningful cross-variant comparison
 - [Phase 06]: Cross-variant comparison is a single V2 config with comment block for matched V1 config — not a paired file
+- [Phase 06-v2experimentrunner-and-end-to-end-pipeline]: Stage 2 failure after Stage 1 success: keep m_package.json, remove trajectory.jsonl (locked decision)
+- [Phase 06-v2experimentrunner-and-end-to-end-pipeline]: budget_cap_per_run takes priority over max_cost_usd for V2 pre-run enforcement; falls through to max_cost_usd if budget_cap_per_run is None
 
 ### Pending Todos
 
@@ -72,5 +75,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-07
-Stopped at: Completed 06-03-PLAN.md — V2 reference experiment configs (v2-from-scratch-grid.yaml, v2-seeded-grid.yaml, v2-cross-variant-comparison.yaml)
+Stopped at: Completed 06-01-PLAN.md — V2ExperimentRunner with two-stage pipeline (RunManifest V2 fields + _estimate_cost_v2)
 Resume file: None

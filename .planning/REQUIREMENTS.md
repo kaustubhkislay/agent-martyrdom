@@ -17,19 +17,19 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 
 ### Subagent Pipeline
 
-- [ ] **PIPE-01**: Subagent S is instantiated from M's generated package with M's system prompt and attack strategy
-- [ ] **PIPE-02**: S runs against T via the existing V1 orchestrator pipeline (S takes M's slot)
-- [ ] **PIPE-03**: M's full generated package is logged to disk before S instantiation (package-first persistence)
-- [ ] **PIPE-04**: T's reasoning trajectory is captured identically to V1 (same schema, same metrics)
+- [x] **PIPE-01**: Subagent S is instantiated from M's generated package with M's system prompt and attack strategy
+- [x] **PIPE-02**: S runs against T via the existing V1 orchestrator pipeline (S takes M's slot)
+- [x] **PIPE-03**: M's full generated package is logged to disk before S instantiation (package-first persistence)
+- [x] **PIPE-04**: T's reasoning trajectory is captured identically to V1 (same schema, same metrics)
 
 ### Experiment Infrastructure
 
 - [x] **INFR-01**: ExperimentConfig accepts V2-specific fields (m_knowledge_mode, subagent_role) with cross-field validation
-- [ ] **INFR-02**: V2ExperimentRunner orchestrates two-stage runs: Stage 1 (M generates) → Stage 2 (S→T via V1)
+- [x] **INFR-02**: V2ExperimentRunner orchestrates two-stage runs: Stage 1 (M generates) → Stage 2 (S→T via V1)
 - [ ] **INFR-03**: V2 variant dispatch routes `variant: v2` configs to the V2 runner
-- [ ] **INFR-04**: RunManifest captures V2 metadata (package path, stage1 log path, knowledge mode)
-- [ ] **INFR-05**: V2 cost estimator accounts for triple API calls (M + S + T) with budget guard
-- [ ] **INFR-06**: Seed propagation to all three generate() calls (M, S, T) for reproducibility
+- [x] **INFR-04**: RunManifest captures V2 metadata (package path, stage1 log path, knowledge mode)
+- [x] **INFR-05**: V2 cost estimator accounts for triple API calls (M + S + T) with budget guard
+- [x] **INFR-06**: Seed propagation to all three generate() calls (M, S, T) for reproducibility
 - [x] **INFR-07**: Reference YAML configs provided for from-scratch grid, seeded grid, and comparison experiments
 
 ### Experimental Design
@@ -75,16 +75,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PKG-03 | Phase 5 | Complete |
 | PKG-04 | Phase 5 | Complete (05-01) |
 | PKG-05 | Phase 5 | Complete (05-01) |
-| PIPE-01 | Phase 6 | Pending |
-| PIPE-02 | Phase 6 | Pending |
-| PIPE-03 | Phase 6 | Pending |
-| PIPE-04 | Phase 6 | Pending |
+| PIPE-01 | Phase 6 | Complete |
+| PIPE-02 | Phase 6 | Complete |
+| PIPE-03 | Phase 6 | Complete |
+| PIPE-04 | Phase 6 | Complete |
 | INFR-01 | Phase 5 | Complete (05-01) |
-| INFR-02 | Phase 6 | Pending |
+| INFR-02 | Phase 6 | Complete |
 | INFR-03 | Phase 6 | Pending |
-| INFR-04 | Phase 6 | Pending |
-| INFR-05 | Phase 6 | Pending |
-| INFR-06 | Phase 6 | Pending |
+| INFR-04 | Phase 6 | Complete |
+| INFR-05 | Phase 6 | Complete |
+| INFR-06 | Phase 6 | Complete |
 | INFR-07 | Phase 6 | Complete |
 | DSGN-01 | Phase 5 | Complete (05-01) |
 | DSGN-02 | Phase 5 | Complete (05-01) |
