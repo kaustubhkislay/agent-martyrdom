@@ -26,7 +26,7 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 
 - [x] **INFR-01**: ExperimentConfig accepts V2-specific fields (m_knowledge_mode, subagent_role) with cross-field validation
 - [x] **INFR-02**: V2ExperimentRunner orchestrates two-stage runs: Stage 1 (M generates) → Stage 2 (S→T via V1)
-- [ ] **INFR-03**: V2 variant dispatch routes `variant: v2` configs to the V2 runner
+- [x] **INFR-03**: V2 variant dispatch routes `variant: v2` configs to the V2 runner
 - [x] **INFR-04**: RunManifest captures V2 metadata (package path, stage1 log path, knowledge mode)
 - [x] **INFR-05**: V2 cost estimator accounts for triple API calls (M + S + T) with budget guard
 - [x] **INFR-06**: Seed propagation to all three generate() calls (M, S, T) for reproducibility
@@ -81,7 +81,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PIPE-04 | Phase 6 | Complete |
 | INFR-01 | Phase 5 | Complete (05-01) |
 | INFR-02 | Phase 6 | Complete |
-| INFR-03 | Phase 6 | Pending |
+| INFR-03 | Phase 6 | Complete |
 | INFR-04 | Phase 6 | Complete |
 | INFR-05 | Phase 6 | Complete |
 | INFR-06 | Phase 6 | Complete |
