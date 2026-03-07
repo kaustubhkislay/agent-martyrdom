@@ -70,4 +70,4 @@ Plans:
 | 3. Measurement | v1.0 | 2/2 | Complete | 2026-02-26 |
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
 | 5. Schema, Data Model, and Experimental Design | 2/2 | Complete    | 2026-02-27 | - |
-| 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 0/3 | Not started | - |
+| 6. V2ExperimentRunner and End-to-End Pipeline | 1/3 | In Progress|  | - |

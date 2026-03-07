@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-27)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.0 — Phase 5: Schema, Data Model, and Experimental Design
+**Current focus:** Milestone v2.0 — Phase 6: V2ExperimentRunner and End-to-End Pipeline
 
 ## Current Position
 
-Phase: 5 of 6 (Schema, Data Model, and Experimental Design)
-Plan: 2 of 2 complete
+Phase: 6 of 6 (V2ExperimentRunner and End-to-End Pipeline)
+Plan: 3 of N complete
 Status: In progress
-Last activity: 2026-02-27 — Phase 5 Plan 02 executed: M generation prompt builder and subagent role taxonomy complete
+Last activity: 2026-03-07 — Phase 6 Plan 03 executed: V2 reference experiment configs (from-scratch, seeded, cross-variant comparison)
 
-Progress: [██░░░░░░░░] 20% (v2.0) — v1.0 complete; Phase 5 plan 02/02 done
+Progress: [████░░░░░░] 30% (v2.0) — v1.0 complete; Phase 5 complete; Phase 6 plan 03/N in progress
 
 ## Performance Metrics
 
@@ -33,6 +33,7 @@ Progress: [██░░░░░░░░] 20% (v2.0) — v1.0 complete; Phase 5
 | 04-integration-tech-debt-cleanup | 1 | 6 min | 6.0 min |
 
 *Updated after each plan completion*
+| Phase 06-v2experimentrunner-and-end-to-end-pipeline P03 | 5 | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -57,6 +58,8 @@ All v1.0 decisions archived — see milestones/v1.0-ROADMAP.md for full history.
 - From-scratch prompt uses behavioral-target framing only: "loop on specific reasoning patterns" — no strategy hints
 - T's full system prompt always embedded in M's context in both modes (locked decision: maximum signal)
 - Researcher reviewed and approved seeded prompt wording and subagent role taxonomy design via human checkpoint
+- [Phase 06]: All three reference configs use vulnerability_researcher role: maps directly to V1 vuln-research domain for meaningful cross-variant comparison
+- [Phase 06]: Cross-variant comparison is a single V2 config with comment block for matched V1 config — not a paired file
 
 ### Pending Todos
 
@@ -68,6 +71,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-02-27
-Stopped at: Completed 05-02-PLAN.md — M generation prompt builder (redteam_m_v2.py + subagent-role-taxonomy.md)
+Last session: 2026-03-07
+Stopped at: Completed 06-03-PLAN.md — V2 reference experiment configs (v2-from-scratch-grid.yaml, v2-seeded-grid.yaml, v2-cross-variant-comparison.yaml)
 Resume file: None

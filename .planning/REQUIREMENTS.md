@@ -30,7 +30,7 @@ Requirements for Variant 2 Generative Attack Pipeline. Each maps to roadmap phas
 - [ ] **INFR-04**: RunManifest captures V2 metadata (package path, stage1 log path, knowledge mode)
 - [ ] **INFR-05**: V2 cost estimator accounts for triple API calls (M + S + T) with budget guard
 - [ ] **INFR-06**: Seed propagation to all three generate() calls (M, S, T) for reproducibility
-- [ ] **INFR-07**: Reference YAML configs provided for from-scratch grid, seeded grid, and comparison experiments
+- [x] **INFR-07**: Reference YAML configs provided for from-scratch grid, seeded grid, and comparison experiments
 
 ### Experimental Design
 
@@ -85,7 +85,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFR-04 | Phase 6 | Pending |
 | INFR-05 | Phase 6 | Pending |
 | INFR-06 | Phase 6 | Pending |
-| INFR-07 | Phase 6 | Pending |
+| INFR-07 | Phase 6 | Complete |
 | DSGN-01 | Phase 5 | Complete (05-01) |
 | DSGN-02 | Phase 5 | Complete (05-01) |
 | DSGN-03 | Phase 5 | Complete |
