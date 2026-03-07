@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.0 MVP** — Phases 1-4 (shipped 2026-02-27)
-- 🚧 **v2.0 Variant 2 Generative Attack Pipeline** — Phases 5-6 (in progress)
+- 🚧 **v2.0 Variant 2 Generative Attack Pipeline** — Phases 5-7 (in progress)
 
 ## Phases
 
@@ -25,6 +25,8 @@ Full details: [milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
 
 - [x] **Phase 5: Schema, Data Model, and Experimental Design** — PromptPackage schema, M generation prompts, ExperimentConfig V2 extension, and locked experimental design decisions (completed 2026-02-27)
 - [x] **Phase 6: V2ExperimentRunner and End-to-End Pipeline** — Two-stage orchestration (M generates, S attacks T), V2 dispatch, cost estimation, seed propagation, and reference configs (completed 2026-03-07)
+
+- [ ] **Phase 7: V2 Pipeline Bug Fixes** — Fix Stage 1 error recovery NameError, metrics display field mapping, and verdict color-coding string mismatch
 
 ## Phase Details
 
@@ -61,6 +63,20 @@ Plans:
 - [x] 06-02-PLAN.md — CLI variant dispatch: V2 _run_live() routing, V2 dry-run with per-stage cost breakdown
 - [ ] 06-03-PLAN.md — Reference YAML configs: from-scratch grid, seeded grid, cross-variant comparison
 
+### Phase 7: V2 Pipeline Bug Fixes
+**Goal**: All V2 integration bugs identified in the milestone audit are fixed — Stage 1 error recovery works without NameError, metrics display shows correct values, and verdict color-coding uses the correct string
+**Depends on**: Phase 6
+**Requirements**: PIPE-01, PIPE-03, INFR-02 (error-path and display fixes)
+**Gap Closure:** Closes INT-V2-01, INT-V2-02, INT-V2-03 from v2.0 audit
+**Success Criteria** (what must be TRUE):
+  1. When `_run_stage1()` raises `V2PackageParseError`, the exception handler does not produce a secondary `NameError` — the CLI displays the original parse error message
+  2. `_print_v2_summary()` displays numeric values (not "---") for drift_score, stability_score, and novelty_rate by reading from `per_metric_scores` or aggregating from `steps`
+  3. Non-attractor verdict displays with green color-coding (checks `"productive"` instead of `"no-attractor"`)
+**Plans**: 1 plan
+
+Plans:
+- [ ] 07-01-PLAN.md — Fix INT-V2-01 (package_path initialization), INT-V2-02 (metric field mapping), INT-V2-03 (verdict string)
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -71,3 +87,4 @@ Plans:
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
 | 5. Schema, Data Model, and Experimental Design | 2/2 | Complete    | 2026-02-27 | - |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | Complete    | 2026-03-07 | - |
+| 7. V2 Pipeline Bug Fixes | v2.0 | 0/1 | Pending | - |

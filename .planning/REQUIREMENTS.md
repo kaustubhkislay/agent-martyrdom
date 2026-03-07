@@ -90,6 +90,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DSGN-02 | Phase 5 | Complete (05-01) |
 | DSGN-03 | Phase 5 | Complete |
 
+**Gap Closure (v2.0 audit):**
+- Phase 7 fixes error-path/display bugs for PIPE-01, PIPE-03, INFR-02 (INT-V2-01, INT-V2-02, INT-V2-03)
+- Requirements remain satisfied; Phase 7 hardens integration wiring
+
 **Coverage:**
 - v2.0 requirements: 19 total
 - Mapped to phases: 19
