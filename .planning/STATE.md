@@ -5,14 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.1 Analysis Tooling
+**Current focus:** Milestone v2.1 Analysis Tooling — Phase 8 (Parameter Sweep Runner)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-13 — Milestone v2.1 started
+Phase: 8 of 11 (Parameter Sweep Runner)
+Plan: — of — in current phase
+Status: Ready to plan
+Last activity: 2026-03-13 — v2.1 roadmap created; phases 8-11 defined
+
+Progress: [░░░░░░░░░░] 0% (v2.1 — 0/4 phases complete)
 
 ## Performance Metrics
 
@@ -45,16 +47,23 @@ Decisions are logged in PROJECT.md Key Decisions table.
 All v1.0 decisions archived — see milestones/v1.0-ROADMAP.md for full history.
 All v2.0 decisions archived — see milestones/v2.0-ROADMAP.md for full history.
 
+Recent decisions affecting v2.1:
+- pandas must NOT appear in core package imports — lazy-import in CLI bodies only; stdlib csv.DictWriter for ExportWriter
+- Comparison must re-score from raw `composite_score` — never use stored `verdict` fields (threshold drift confound)
+- Two-CSV export schema locked: `runs_{ts}.csv` (scalar fields per run) + `steps_{ts}.csv` (one row per step, run_id FK)
+- Use `model_validate` not `model_copy` for sweep grid cell instantiation (reruns cross-field validators)
+
 ### Pending Todos
 
 None.
 
 ### Blockers/Concerns
 
-None.
+- Phase 8: OpenRouter rate limits for Qwen3-235B-A22B cited with LOW confidence — verify `requests-per-minute` limits before finalizing `--inter-cell-delay-sec` default
+- Phase 10: SubagentRole-to-MUITemplate mapping exists in docs/subagent-role-taxonomy.md but not yet a source constant — encode as named constant before implementing comparator
 
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Starting milestone v2.1 Analysis Tooling
+Stopped at: v2.1 roadmap created; ready to plan Phase 8
 Resume file: None

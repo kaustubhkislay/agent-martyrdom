@@ -62,23 +62,23 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| EXPORT-01 | — | Pending |
-| EXPORT-02 | — | Pending |
-| EXPORT-03 | — | Pending |
-| COMP-01 | — | Pending |
-| COMP-02 | — | Pending |
-| SWEEP-01 | — | Pending |
-| SWEEP-02 | — | Pending |
-| SWEEP-03 | — | Pending |
-| NTBK-01 | — | Pending |
-| NTBK-02 | — | Pending |
-| NTBK-03 | — | Pending |
+| EXPORT-01 | Phase 9 | Pending |
+| EXPORT-02 | Phase 9 | Pending |
+| EXPORT-03 | Phase 9 | Pending |
+| COMP-01 | Phase 10 | Pending |
+| COMP-02 | Phase 10 | Pending |
+| SWEEP-01 | Phase 8 | Pending |
+| SWEEP-02 | Phase 8 | Pending |
+| SWEEP-03 | Phase 8 | Pending |
+| NTBK-01 | Phase 11 | Pending |
+| NTBK-02 | Phase 11 | Pending |
+| NTBK-03 | Phase 11 | Pending |
 
 **Coverage:**
 - v2.1 requirements: 11 total
-- Mapped to phases: 0
-- Unmapped: 11
+- Mapped to phases: 11
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-13*
-*Last updated: 2026-03-13 after initial definition*
+*Last updated: 2026-03-13 — traceability populated after roadmap creation*
