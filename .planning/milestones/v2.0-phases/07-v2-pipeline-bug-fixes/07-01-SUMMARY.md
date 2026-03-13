@@ -67,7 +67,7 @@ Each task was committed atomically:
 1. **Task 1: Fix INT-V2-01 — package_path NameError in Stage 1 error recovery** - `21df39d` (fix)
 2. **Task 2: Fix INT-V2-02 and INT-V2-03 — metrics display field mapping and verdict string** - `3b77bd2` (fix)
 
-**Plan metadata:** (pending final commit)
+**Plan metadata:** `6b8b85d` (docs: complete plan)
 
 ## Files Created/Modified
 - `src/attractor/runner/v2_orchestrator.py` - Moved `package_path = self.run_dir / "m_package.json"` before `try:` block; removed duplicate assignment inside try while keeping `write_text()` call in place
