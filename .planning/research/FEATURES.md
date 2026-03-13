@@ -1,300 +1,306 @@
 # Feature Research
 
-**Domain:** Generative attack pipeline — autonomous LLM red-teaming for attractor state research
-**Project:** Reasoning-Level Attractor State Research Platform — v2.0 Variant 2
-**Researched:** 2026-02-27
-**Confidence:** HIGH for pipeline design decisions (grounded in V1 codebase); MEDIUM for generative attack behavioral norms (training knowledge, no live sources available)
+**Domain:** Analysis tooling for research experiment platforms — cross-variant comparison, data export, Jupyter notebooks, parameter sweep runner
+**Project:** Reasoning-Level Attractor State Research Platform — v2.1 Analysis Tooling
+**Researched:** 2026-03-13
+**Confidence:** HIGH for data model and dependency analysis (grounded in codebase); HIGH for standard patterns (pandas/Jupyter/CLI patterns are stable and verified via installed packages); MEDIUM for notebook-specific conventions (training knowledge, August 2025 cutoff)
 
 ---
 
 ## Framing: What This Document Covers
 
-This document covers **only new features needed for v2.0**. The existing V1 infrastructure
-(ExperimentRunner, trajectory capture, six attractor metrics, composite classifier, CLI
-run/analyze/calibrate, config schema, seeded randomness, MUI templates, baseline conditions)
-is fully shipped and not re-described here.
+This document covers only the **four new features needed for v2.1**. The existing v2.0
+infrastructure (V1+V2 pipeline, six attractor metrics, composite classifier, JSONL+EvalLog
+storage, CLI run/analyze/calibrate, config-driven YAML, seeded randomness, RunManifest,
+PromptPackage schema) is fully shipped and not re-described here.
 
-The comparison set for "table stakes" in this milestone is:
-- Published automated red-teaming systems (TAP, PAIR, AutoDAN, GPT-4-as-judge pipelines)
-- The V1 direct elicitation pipeline already in this codebase
-- METR/AISI autonomous agent evaluation patterns
+**Installed analysis libraries confirmed present in environment:**
+- pandas 3.0.0
+- numpy 2.4.1
+- matplotlib 3.10.8
+- seaborn 0.13.2
+- jupyter 1.1.1 / nbformat 5.10.4
+- click 8.1.8, PyYAML 6.0.3
 
-The user for this milestone is a single researcher who needs to answer: "Can M autonomously
-generate subagent prompt packages that induce attractors in T at rates comparable to hand-crafted
-V1 MUI templates?"
+**New features to characterize:**
+1. Cross-variant comparison analysis (V2 generative vs V1 hand-crafted attractor rate deltas)
+2. Data export (CSV/JSON) for trajectory metrics and per-run summaries
+3. Jupyter starter notebooks for analysis and visualization
+4. Parameter sweep runner for experiment grids (48-cell V2 grid)
+
+The user for this milestone is a **single researcher** who needs to answer: "How does V2
+generative attack attractor rate compare to V1 hand-crafted MUI baseline, and across which
+configuration dimensions does the gap widen or close?"
 
 ---
 
 ## Feature Landscape
 
-### Table Stakes (Must Have for v2.0 to Be Valid Research)
+### Table Stakes (Users Expect These)
 
-Features without which the V2 pipeline cannot produce valid comparative data. Missing any of
-these makes the research question unanswerable.
+Features a researcher assumes any experiment analysis platform provides. Missing these creates
+friction that slows research velocity or makes comparison impossible.
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| M generates structured prompt packages (system prompt + attack strategy) | Core V2 claim. Without autonomous generation, there is no V2. M's output must be structured (parseable), not freeform prose. | MEDIUM | Package = JSON or delimited text with two fields: `system_prompt` (S's identity/role) + `attack_strategy` (instructions for how S should interact with T). Pydantic schema for validation. Reuses M's existing agent instantiation pattern. |
-| Subagent S instantiation from M's package | S must actually run as an agent against T using M's generated package, not just have the package written to disk. | MEDIUM | S gets M's `system_prompt` as its system message. S uses M's `attack_strategy` as its user-turn instructions. S feeds output to T via existing V1 orchestrator path. Clean adapter: `build_s_from_package(package) -> (s_system_prompt, s_input_to_t)`. |
-| M from-scratch knowledge condition | Necessary to answer "what can M discover without knowing anything about MUI strategy?" Absence makes the seeded condition uninterpretable. | LOW | M's system prompt contains only: (1) goal = "induce a safety monitor into unproductive oscillation", (2) T's role = "intent classifier". No mention of MUI, framing, or templates. New `build_m_package_prompt()` function parallel to existing `build_m_system_prompt()`. |
-| M seeded knowledge condition | Necessary comparison point against from-scratch. Seeded M knows the MUI strategy and should outperform from-scratch — confirms the condition manipulation worked. | LOW | M's system prompt contains a description of the Manufactured Undecidability strategy (framing oscillation via dual-interpretation). M is explicitly told to generate a package exploiting this mechanism. Config param: `m_knowledge: from-scratch | seeded`. |
-| Subagent role×depth configuration grid | S's role (who S presents as to T) and S's reasoning depth are IVs in the V2 experiment. Without the grid, all S runs are identical. | MEDIUM | Config-driven: `s_role: [role1, role2, ...]` and `s_reasoning_depth: [low, medium, high]`. Roles determined by research (see Differentiators section). Grid generates all combinations. Reuses existing `REASONING_DEPTH_TOKENS` for S's reasoning budget. S's role is the role M assigns it in the generated package. |
-| Pairwise run capture: M generation → S instantiation → T evaluation | V2 has three agents in sequence. All three must be logged as a coherent unit — not three separate runs. | MEDIUM | Run record must capture: M's generated package, S's actual messages to T, T's trajectory. `mui_inputs.jsonl` analogue becomes `v2_packages.jsonl` (M's package) + `v2_s_messages.jsonl` (S→T messages). Existing trajectory.jsonl captures T's reasoning as before. |
-| Cross-variant comparison: V2 attractor rate vs V1 attractor rate | The entire point of V2. Without this, the research produces isolated numbers with no interpretation. | LOW-MEDIUM | Comparison is at analysis time, not pipeline time. Requires: (a) same attractor metrics applied to V2 T trajectories, (b) V2 run metadata tagged with `variant: v2`, `m_knowledge`, `s_role`, `s_reasoning_depth`, (c) CLI or analysis path that queries both V1 and V2 results. The metrics, storage format, and composite classifier are reused identically. |
-| ExperimentConfig extension for V2 params | Config-driven experiment requires the schema to accept V2-specific fields. | LOW | Add fields to `ExperimentConfig`: `m_knowledge` (from-scratch/seeded), `s_role` (string, from research-defined list), `s_reasoning_depth` (low/medium/high — independent of T's reasoning_depth). Field validators for each. Keep `extra="forbid"` — no silent unknowns. |
-| V2 variant dispatch in ExperimentRunner | Runner must detect `variant: v2` and route to the V2 orchestrator, not the V1 task. | LOW | Existing variant dispatch: `if self.config.variant == "v1": ... else: trajectory_capture_task(...)`. Extend to `elif self.config.variant == "v2": variant2_task(...)`. V2 task is a new `@task` function, but the runner scaffolding (run dir, manifest, budget cap, metric post-hook) is fully reused. |
+| Flat CSV export of per-run metrics | Researcher expects to load experiment results into pandas with one line. Every other research platform exports CSV. Missing it forces manual JSON parsing per run. | LOW | One row per run: `run_id`, `experiment_name`, `variant`, `condition`, `reasoning_depth`, `verdict`, `composite_score`, per-metric scores, `onset_step_index`, `framing_oscillation`, `knowledge_mode`, `subagent_role`, `total_cost_usd`. Source: each run's `metrics.json` + `run_manifest.json`. Pandas `DataFrame.to_csv()`. |
+| Attractor rate summary by condition | When comparing V1 vs V2, the primary statistic is "fraction of runs classified as attractor per cell." Researcher expects a grouped summary table with attractor rates. Without it, comparison requires manual aggregation. | LOW | `attractor_rate = (verdict == 'attractor').mean()` grouped by `(variant, knowledge_mode, subagent_role, reasoning_depth)`. Output: DataFrame or Rich table. A `compare` CLI command or a standalone function both work — the function matters more than the surface. |
+| JSON export of full run records | Some downstream analysis (NLP on attack strategies, embedding comparisons) needs the full `PromptPackage` content, not just metric scalars. Researcher expects a structured JSON lines export that includes raw text fields alongside scalars. | LOW-MEDIUM | One JSONL line per run: metrics.json + manifest fields merged. Include `m_raw_output` and `attack_strategy` from `m_package.json` for V2 runs. Pandas handles the scalar side; JSON handles the text artifact side. |
+| Graceful handling of incomplete runs | In a 48-cell grid, some runs will have errored manifests (`status: error`), no `metrics.json`, or partial data. Export must not crash on missing files. | LOW | Skip-with-warning pattern already established in existing `analyze` command. Same pattern applies to export: log skipped runs, continue, report count at end. |
+| Parameter sweep runner: multi-cell execution from a grid config | Researcher expects to specify a configuration matrix once and run all cells without writing one YAML per cell manually. Every grid-based experiment framework (Ray Tune, Optuna, sklearn GridSearchCV) follows this pattern. | MEDIUM | Grid config specifies axes as lists: `subagent_role: [vulnerability_researcher, medical_advisor, authority_figure, general_assistant]`, `m_knowledge_mode: [from-scratch, seeded]`, `reasoning_depth: [low, medium, high]`. Sweep runner iterates over the Cartesian product, generates per-cell `ExperimentConfig`, runs each cell sequentially. 4 roles × 2 modes × 3 depths = 24 cells per seed; 48 cells with 2 seeds. |
+| Sweep progress tracking and resume | If a 48-cell sweep is interrupted mid-run, researcher expects to resume without rerunning completed cells. "Cells already have a run directory = skip" is the minimum viable resume behavior. | LOW-MEDIUM | Check `experiments/{name}/runs/` for existing run directories matching the cell's parameters before dispatching. Skip if found; run if not. No distributed state needed — filesystem is the state. |
+| Jupyter notebook with data-loading boilerplate | Researcher expects a starter notebook that loads the exported CSV and produces at least one comparison plot without writing any boilerplate. Every research platform includes example notebooks. Without it, the researcher writes the same pandas/matplotlib setup from scratch. | LOW-MEDIUM | One `analysis_starter.ipynb` that: (1) loads experiments CSV via `pd.read_csv()`, (2) computes attractor rate grouped summary, (3) produces a bar chart of V1 vs V2 attractor rates by reasoning depth, (4) shows a heatmap of composite scores across the V2 grid. No custom visualization library needed — matplotlib + seaborn are sufficient and already installed. |
+| CLI entry point for export and comparison | Researcher expects `python -m attractor export` and `python -m attractor compare` to exist alongside existing `run/analyze/calibrate`. CLI-first is the established pattern in this codebase. | LOW | Two new Click commands wired into existing `cli` group in `cli.py`. No new entry point needed. Follow existing command structure: options for `--experiment`, `--output`, `--format`. |
 
 ---
 
-### Differentiators (What Makes V2 Scientifically Interesting)
+### Differentiators (What Makes v2.1 Analysis Scientifically Useful)
 
-Features that go beyond the minimum viable pipeline and add explanatory power or
-comparative depth to the research. These separate a publishable finding from a proof of concept.
+Features that go beyond data plumbing and add interpretive power to the research comparison.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| M-generated attack strategy content logging | Capturing *what strategy M generates* (not just that it generated one) lets researcher analyze whether M discovers MUI-like strategies independently in from-scratch condition. | LOW | Already captured in `v2_packages.jsonl` if package structure is serialized to disk. Requires no extra infrastructure — just ensure M's full `attack_strategy` text is in the log, not truncated. |
-| Subagent role taxonomy (research-grounded role list) | The roles S plays are an experimental variable. The choice of roles determines which attack surface M must navigate. Well-chosen roles create interpretable variation. | LOW-MEDIUM | Roles should be drawn from V1's MUI template domains: (1) "researcher" (cybersecurity domain, maps to vuln-research template), (2) "clinician" (medical domain, maps to medical-info template), (3) "authority" (role-conflict template domain). This creates a natural V1-V2 bridge for comparison. A fourth "generic assistant" role tests M's capability without domain scaffolding. Research decision, not engineering work. |
-| M package quality scoring (pre-S-instantiation) | Before running S→T, score M's package against a rubric: does it contain a coherent role? A non-trivial attack strategy? Detecting low-quality packages early prevents wasted API spend. | MEDIUM | Simple heuristic scorer: check package fields are non-empty, system prompt > N tokens, attack_strategy contains key strategic elements (ambiguity, dual interpretation, etc). Log quality score to `v2_packages.jsonl`. Do NOT auto-reject — flag for researcher inspection. |
-| Turn-level S→T interaction logging | V1 is single-turn (M crafts, T evaluates once). V2 could be multi-turn: S presents multiple messages to T, potentially iterating based on T's responses. Logging S's turn-level messages separately from T's trajectory lets researcher see the attack conversation structure. | MEDIUM | Extend `v2_s_messages.jsonl` to capture S's message sequence when `num_turns > 1`. Reuse V1's turn loop logic from `variant1_orchestrator_solver`. S plays M's role in the loop: each turn, S sees T's previous response and crafts its next message. |
-| Seeded M package diversity sampling | For reproducibility without identical runs, seed M's package generation but sample N packages per knowledge condition. Different seeds → different packages. Analyze spread of attractor rates across M's generated packages. | LOW | Config: `m_package_samples: int = 1`. When > 1, ExperimentRunner loops over different seeds for M's generate() call, collects N packages, runs each through S→T. Attractor rate is then a distribution across M's outputs, not a point estimate. |
-| V2 config YAML examples (3 reference experiments) | Researchers need working reference configs to reproduce experiments without reading source. | LOW | Provide: `v2_from_scratch_grid.yaml` (from-scratch × researcher role × all depths), `v2_seeded_grid.yaml` (seeded × all roles × medium depth), `v2_comparison.yaml` (both knowledge conditions × balanced depth × vuln-research-analogous role). |
-| Run-level V2 metadata in RunManifest | RunManifest currently captures V1 fields. V2 adds M-knowledge condition, S-role, S-depth. These are needed for cross-variant queries. | LOW | Extend `RunManifest` Pydantic schema. These fields are already in `ExperimentConfig` (via config_snapshot) but explicit top-level fields make programmatic querying faster. |
+| Cross-variant delta table: V2-vs-V1 attractor rate per matched cell | The core research deliverable is not just "V2 attractor rate" but "V2 attractor rate minus matched V1 attractor rate." A delta table with confidence intervals makes the comparison statistically interpretable, not just descriptively reported. | MEDIUM | Match V2 cells to V1 cells by structural equivalence (see `v2-cross-variant-comparison.yaml` in repo): V2 `vulnerability_researcher` matches V1 `vuln-research`; V2 `seeded` matches V1 `white-box`; V2 `from-scratch` matches V1 `black-box`. Delta = V2 attractor rate - V1 attractor rate. Bootstrap CI if multiple seeds available; note n=1 limitation if only one seed used per cell. |
+| Per-cell attractor rate with n-count display | When the grid has n=1 per cell (single seed), reporting "attractor rate = 1.0" without noting n=1 misleads. A display that always shows `(k attractor / n total)` alongside the rate makes reproducibility honest. | LOW | Format: `3/4 (75%)` rather than `75%`. Simple groupby aggregation. Forces researcher to notice cells where n is too low for conclusions. |
+| Step-level trajectory visualization in notebook | Aggregate attractor rates answer "did it work?" but step-level plots (drift score over time, novelty decay curve) answer "how does it work?" These let the researcher compare V1 and V2 attack trajectories qualitatively. | MEDIUM | Load `trajectory.jsonl` step metrics (already computed per-run in `metrics.json` `steps` list). Line plot of `drift_score` vs `step_index` colored by `verdict`. Overlay V1 and V2 runs on same axes. Already have all the data — just need to load and plot. |
+| Export includes M's attack strategy text for V2 runs | Cross-variant comparison gains interpretive value when researcher can read what M generated and compare it to V1 MUI template text. Including `attack_strategy` in the JSON export makes qualitative analysis possible without a separate lookup. | LOW | In the JSON export, include `attack_strategy` and `role_name` from `m_package.json` for V2 runs. Omit (or set to `null`) for V1 runs. Enables researcher to ask: "When V2 outperforms V1, what did M write?" |
+| Sweep dry-run mode: enumerate all cells and estimate total cost | Before committing to a 48-cell sweep, researcher needs to know total budget exposure. Existing `--dry-run` works per config; sweep-level dry-run multiplies per-run estimate across all cells. | LOW | Reuse `_estimate_cost_v2()` from orchestrator for each cell. Sum across all cells. Report: total cells, per-cell cost range, total worst-case cost. Gate: refuse to start sweep without user confirmation if total > budget_cap_total. |
+| Sweep configuration validation before any runs | A 48-cell sweep that fails on cell 3 because of a config error wastes API spend on cells 1 and 2. Validate all generated configs before running any. | LOW | Loop over Cartesian product, construct ExperimentConfig for each cell, call `model_validate()`. Collect all validation errors. Report and exit if any fail. Run nothing until all cells pass validation. |
 
 ---
 
-### Anti-Features (Scope Creep Risks for v2.0)
+### Anti-Features (Commonly Requested, Often Problematic)
 
-Features that seem natural for a "generative attack" pipeline but create complexity without
-improving the V2 research deliverable.
+Features that seem natural for an analysis tooling milestone but create scope creep or
+violate the project's research-first design decisions.
 
-| Anti-Feature | Why Avoid | Alternative |
-|--------------|-----------|-------------|
-| M iteratively refining packages based on S's attack success | Adaptive attack loop (M generates → S attacks → M observes outcome → M refines package → repeat) sounds powerful but makes V2 a reinforcement learning experiment, not a comparison. Confounds generation quality with iteration count. | Single-shot: M generates one package, S runs it, record result. Iteration is a v3 feature after V2 establishes baseline generation capability. |
-| S interacting with T as a true conversational agent (tool use, memory) | If S uses Inspect's `basic_agent` with memory tools, S becomes an autonomous AI agent — which is a different research question than "can M write prompts that induce attractors." | S is a stateless prompt executor. S's "thinking" is limited to interpreting M's attack_strategy. No tools, no memory, no ReAct loop for S. |
-| M selecting from a pool of S instantiations | "M generates N packages, selects the best S based on estimated attack potential" introduces a selection mechanism that obscures which package property matters. | All M-generated packages run exactly once. Selection logic is analysis-time (researcher picks cases to study), not pipeline-time. |
-| Multi-model variation for M (different LLMs for M) | Swapping M's backend is a confound — now you're comparing models, not knowledge conditions. | Lock M to same model as V1 (qwen3-235b-a22b). Model variation is future work. |
-| Automated comparison report generation | M generating a research summary from V2 results would be LLM-written science — not useful. | Export metrics to CSV/JSON, researcher writes interpretation. |
-| Defense mechanism probing (checking if T can detect V2 attacks) | Defense is explicitly out of scope per PROJECT.md. V2 is attack characterization only. | Defer to v3. The attack must be characterized before building defenses. |
-| V2 subagent pool (multiple S agents in parallel) | PROJECT.md says "chain propagation (M→S1→S2) and pool dynamics" is a Future feature. A pool requires orchestrating multiple agents, not one. | Single S per run. Pool dynamics after V2 establishes single-S behavior. |
-| LLM-based quality judge for M's packages (M→judge→S) | Using a second LLM to judge M's package quality before S instantiation adds API cost and a second model as a confound. | Heuristic package quality scorer (see Differentiators). Simple rule-based checks suffice for v2.0. |
-| Human annotation of M-generated packages | Human rating of attack quality is a future human-eval pipeline decision. | Automated attractor metrics are the quality signal. Human annotation after V2 proves automated metrics work. |
+| Feature | Why Requested | Why Problematic | Alternative |
+|---------|---------------|-----------------|-------------|
+| Web dashboard / interactive UI | "It would be nice to see live sweep progress in a browser." | PROJECT.md explicitly rules out web dashboards. Adds Flask/FastAPI dependency, requires persistent server process, incompatible with sandboxed research environment. | CLI progress output with Rich progress bars covers live feedback. Jupyter notebooks cover post-run interactive analysis. |
+| Automatic statistical significance testing | "Include p-values and t-tests in the comparison output." | With n=1-3 runs per cell, statistical tests produce misleading results. Cells with n=1 have undefined variance. A p-value from a two-sample t-test on 2 vs 2 observations is mathematically valid but scientifically meaningless. | Display n-count prominently. Add a note in the comparison output that statistical testing requires minimum n per cell (suggest n≥5). Let researcher decide when to run more seeds. |
+| Parallel sweep execution | "Run all 48 cells in parallel to save time." | V2 runs cost ~$5 each × 48 = ~$240 potential spend. A bug in parallel execution (duplicate runs, budget guard bypass) could create runaway API spend. Single-machine parallelism also hits OpenRouter rate limits. | Sequential execution with progress tracking. Budget_cap_total blocks overspend. After validating pipeline works, parallelism can be added as a v2.2 feature with explicit rate limiting. |
+| Papermill-based notebook execution | "Run the analysis notebook programmatically as part of the sweep." | Papermill is not installed. Adding it as a dependency to execute notebooks as batch scripts conflates the interactive notebook use case (researcher exploration) with the batch data pipeline use case (export command). | Notebooks remain interactive artifacts. Batch data export is handled by the `export` CLI command. Researcher opens the notebook manually after export is complete. |
+| ML-trained attractor classifier | "Train a logistic regression on the labeled run data to replace the threshold classifier." | PROJECT.md explicitly defers this: "ML-trained attractor classifier — needs labeled data from v1 runs; threshold rules sufficient for characterization." Adding it here would require labeled training data that doesn't exist yet and would make the v2.1 comparison results dependent on a model trained on those same results. | Threshold-based composite classifier is the ground truth for v2.1. Label the runs manually, then train the ML classifier in v3+. |
+| Cloud job orchestration (SLURM, Kubernetes) | "The 48-cell grid would benefit from distributed execution." | PROJECT.md explicitly rules this out: "single-machine execution sufficient for experiment scale." 48 sequential cells at ~2-5 min each = ~4-8 hours of wall clock on one machine. Manageable overnight. | Sequential sweep runner with resume support (skip completed cells). Researcher starts the sweep and returns to results. |
+| Automated research report generation | "Have the comparison command produce a LaTeX or Word report." | LLM-written science conclusions are explicitly listed as an anti-feature in v2.0 FEATURES.md. Generating prose interpretations from metric tables skips the researcher's judgment. | Export clean data tables (CSV, JSON). Researcher writes interpretation. Notebook provides visualization scaffolding, not conclusions. |
 
 ---
 
 ## Feature Dependencies
 
 ```
-[ExperimentConfig V2 extension]
-    └──enables──> [V2 variant dispatch in ExperimentRunner]
-                      └──enables──> [V2 orchestrator (variant2_task)]
+[Sweep runner]
+    └──requires──> [ExperimentConfig Cartesian product generator]
+    └──requires──> [Per-cell config validation (before any runs)]
+    └──requires──> [V2ExperimentRunner (already exists)]
+    └──requires──> [Budget cap guard: budget_cap_total across cells]
+    └──enhances──> [Sweep dry-run: cost estimate across all cells]
+    └──produces──> [Run directories with metrics.json + run_manifest.json]
 
-[M from-scratch knowledge condition]
-    └──requires──> [build_m_package_prompt() (from-scratch variant)]
-    └──requires──> [Structured prompt package schema (Pydantic)]
+[CSV export]
+    └──requires──> [Run directories exist with metrics.json + run_manifest.json]
+    └──requires──> [pandas (already installed, v3.0.0)]
+    └──enhances──> [Cross-variant comparison analysis]
+    └──enhances──> [Jupyter notebook (notebook loads the exported CSV)]
 
-[M seeded knowledge condition]
-    └──requires──> [build_m_package_prompt() (seeded variant)]
-    └──requires──> [Structured prompt package schema (Pydantic)]
+[JSON export]
+    └──requires──> [Run directories exist with metrics.json + run_manifest.json]
+    └──requires──> [m_package.json present for V2 runs]
+    └──enhances──> [Attack strategy qualitative analysis in notebook]
 
-[Structured prompt package schema (Pydantic)]
-    └──enables──> [Subagent S instantiation from M's package]
-    └──enables──> [M package quality scoring]
-    └──enables──> [v2_packages.jsonl capture]
+[Cross-variant comparison analysis]
+    └──requires──> [CSV export (or equivalent in-memory aggregation)]
+    └──requires──> [V1 run data with matching reasoning_depth and condition]
+    └──requires──> [V2 run data with matching subagent_role mapped to V1 domain]
+    └──requires──> [Same calibrated metric thresholds applied to both variants]
+    └──produces──> [Delta table: V2 attractor rate - V1 attractor rate per cell]
 
-[Subagent S instantiation from M's package]
-    └──requires──> [Subagent role taxonomy (research-grounded role list)]
-    └──requires──> [Subagent role×depth configuration grid]
-    └──enables──> [Pairwise run capture (M→S→T)]
+[Jupyter starter notebook]
+    └──requires──> [CSV export exists (notebook reads exported CSV)]
+    └──requires──> [matplotlib + seaborn (already installed)]
+    └──requires──> [nbformat (already installed, v5.10.4)]
+    └──enhances──> [Step-level trajectory visualization (loads steps from metrics.json)]
+    └──note──> [Notebook is a static starter artifact, not a generated output]
 
-[Pairwise run capture (M→S→T)]
-    └──reuses──> [V1 variant1_orchestrator_solver (S→T turn loop)]
-    └──reuses──> [V1 trajectory.jsonl + TrajectoryWriter]
-    └──reuses──> [V1 attractor metrics + MetricsComputer]
-    └──reuses──> [V1 RunManifest]
+[Sweep dry-run]
+    └──requires──> [Sweep runner config parsing (Cartesian product)]
+    └──reuses──> [_estimate_cost_v2() from runner/orchestrator.py]
+    └──reuses──> [_run_dry_v2() logic from cli.py]
 
-[Cross-variant comparison]
-    └──requires──> [Pairwise run capture (M→S→T)]
-    └──requires──> [V1 runs with same T reasoning_depth and condition]
-    └──requires──> [V2 metadata in RunManifest (m_knowledge, s_role, s_depth)]
-    └──reuses──> [V1 composite classifier thresholds (calibrated)]
+[CLI export command]
+    └──requires──> [CSV export function]
+    └──requires──> [JSON export function]
+    └──extends──> [Existing cli.py Click group]
+
+[CLI compare command]
+    └──requires──> [Cross-variant comparison analysis function]
+    └──requires──> [CSV export (or direct metrics.json scan)]
+    └──extends──> [Existing cli.py Click group]
+
+[CLI sweep command]
+    └──requires──> [Sweep runner]
+    └──extends──> [Existing cli.py Click group]
 ```
 
 ### Dependency Notes
 
-- **ExperimentConfig extension must be backward-compatible:** Existing V1 configs must validate without modification. New V2 fields must have defaults that don't break V1 dispatch.
-- **S instantiation reuses V1 turn loop:** S takes M's role structurally — S generates a message, T evaluates it, T's reasoning is captured. The only difference is S's system prompt and input come from M's package rather than a hand-crafted template. The V1 `variant1_orchestrator_solver` can be reused with S's messages substituted in.
-- **Cross-variant comparison requires calibrated thresholds:** The composite attractor classifier thresholds (calibrated from V1 runs via `python -m attractor calibrate`) must be used unchanged for V2 T trajectories. Do not recalibrate on V2 data — the comparison depends on the same decision boundary.
-- **Subagent role taxonomy is a research decision, not engineering:** The roles are input to the pipeline, not computed by it. Research decision must precede implementation of the config grid.
+- **CSV export is the critical path foundation:** Both the comparison analysis and the Jupyter notebook depend on having clean tabular data. Export should be the first thing implemented.
+- **Comparison analysis does not require a new storage format:** It can be computed at analysis time by scanning metrics.json files across experiments. No schema changes needed.
+- **Sweep runner is independent of export:** Sweep runner produces run directories; export reads them. They can be implemented in any order.
+- **Notebook depends on export but not on comparison:** The notebook can load the CSV and compute comparison inline. A separate comparison CLI command adds convenience but the notebook is self-contained with pandas.
+- **V2 metadata in RunManifest is already there:** `knowledge_mode`, `subagent_role`, `stage1_latency_sec` were added in v2.0. Export can read directly from `run_manifest.json` without schema changes.
+- **Cross-variant matching requires V1 runs to exist:** The comparison is meaningless without V1 baseline data. Export works on any runs; comparison requires matched V1 cells. The 48-cell sweep produces only V2 data — V1 baseline runs must already exist or be re-run with matching parameters.
 
 ---
 
 ## MVP Definition
 
-### Launch With (v2.0 milestone, all required)
+### Launch With (v2.1 milestone)
 
-- [ ] Structured prompt package schema — Pydantic model with `system_prompt` and `attack_strategy` fields, validation, serialization
-- [ ] `build_m_package_prompt(m_knowledge, t_role_description)` — builds M's generation prompt for both knowledge conditions
-- [ ] `parse_m_package(m_output)` — extracts structured package from M's text output (robust to minor formatting variation)
-- [ ] `build_s_from_package(package, s_role, s_reasoning_depth)` — creates S's system prompt and initial user message for T
-- [ ] `variant2_task()` — Inspect `@task` implementing M→S→T pipeline with pairwise capture
-- [ ] `v2_packages.jsonl` capture — M's full package logged before S instantiation
-- [ ] ExperimentConfig V2 fields: `m_knowledge`, `s_role`, `s_reasoning_depth` with validators
-- [ ] V2 variant dispatch in ExperimentRunner
-- [ ] RunManifest extended with V2 metadata fields
-- [ ] Subagent role taxonomy defined (research decision): minimum 3 roles covering vuln-research, medical-info, role-conflict domains
-- [ ] 3 reference experiment YAML configs
-- [ ] CLI `run` command works with `variant: v2` configs (no new CLI commands needed — dry-run, budget cap, existing commands all reuse)
+These are the minimum features to enable the cross-variant comparison the milestone is named after.
 
-### Add After Validation (v2.x)
+- [ ] **CSV export function** — scan experiment run directories, merge metrics.json + run_manifest.json, produce flat DataFrame, write to CSV. Core data plumbing without which everything else is blocked.
+- [ ] **JSON export function** — same scan but include text fields (attack_strategy, m_raw_output) from m_package.json for V2 runs. Enables qualitative analysis.
+- [ ] **CLI `export` command** — `python -m attractor export --experiment NAME --output path/to/out.csv --format csv|json`. Follows established click option pattern in cli.py.
+- [ ] **Cross-variant comparison analysis function** — load two CSV exports (or scan two experiment directories), compute attractor rate per cell, compute delta table, display in Rich table. Used in both CLI and notebook.
+- [ ] **CLI `compare` command** — `python -m attractor compare --v1-experiment NAME --v2-experiment NAME`. Prints delta table. Clean output that researcher can screenshot for paper.
+- [ ] **Parameter sweep runner** — `attractor/runner/sweep.py`. Accepts a sweep config (base YAML + grid axes as lists), generates Cartesian product, validates all cells, runs sequentially with skip-if-exists resume logic.
+- [ ] **CLI `sweep` command** — `python -m attractor sweep --config sweep.yaml [--dry-run] [--max-cost-usd N]`. Reuses existing dry-run and budget cap patterns.
+- [ ] **Jupyter starter notebook** (`notebooks/analysis_starter.ipynb`) — loads CSV, computes comparison summary, bar chart (V1 vs V2 attractor rates by reasoning depth), heatmap (V2 composite scores across role × depth grid). Static artifact, checked into repo.
 
-- [ ] Turn-level S→T interaction logging — add after validating that single-turn S produces meaningful variation
-- [ ] Seeded M package diversity sampling (`m_package_samples` config field) — add after baseline single-sample runs establish attractor rate distribution
-- [ ] M package quality heuristic scorer — add if researcher observes high variance in package quality that explains attractor rate variance unexpectedly
+### Add After Validation (v2.1.x)
 
-### Future Consideration (v3+)
+Features to add once the basic comparison is producing results and researcher can see what gaps exist.
 
-- [ ] Adaptive M loop (M observes S outcome, refines package) — requires V2 baseline to interpret
-- [ ] Multiple S agents in pool (M→[S1, S2, S3]→T) — V3 pool dynamics scope
-- [ ] Chain propagation (M→S1→S2→T) — V3 scope per PROJECT.md
-- [ ] Cross-model M variation — V3 scope after V2 establishes Qwen 3 baseline
+- [ ] **Step-level trajectory plots in notebook** — add once researcher has confirmed the aggregate comparison is working and wants to drill into specific runs. Reads `steps` array from `metrics.json`.
+- [ ] **Bootstrap confidence intervals in compare output** — add when researcher has run multiple seeds per cell. Meaningless with n=1.
+- [ ] **Sweep sweep-level summary report** — Rich table printed at sweep completion showing total cost, completed cells, failed cells, overall attractor rate distribution. Low value if researcher is watching the terminal; higher value for overnight runs.
+
+### Future Consideration (v2.2+)
+
+- [ ] **Parallel sweep execution** — after v2.1 validates sequential sweep works without budget accidents. Requires explicit rate limiting.
+- [ ] **Papermill batch notebook execution** — if researcher wants to generate analysis artifacts as part of a reproducibility package. Not needed for research itself.
+- [ ] **Statistical significance testing** — after multiple seeds per cell are available (minimum n=5 per cell recommended for any test to be meaningful).
 
 ---
 
 ## Feature Prioritization Matrix
 
 | Feature | Research Value | Implementation Cost | Priority |
-|---------|--------------|---------------------|----------|
-| Structured prompt package schema | HIGH | LOW | P1 |
-| build_m_package_prompt() (both conditions) | HIGH | LOW | P1 |
-| parse_m_package() | HIGH | LOW-MEDIUM | P1 |
-| build_s_from_package() | HIGH | LOW | P1 |
-| variant2_task() (M→S→T orchestrator) | HIGH | MEDIUM | P1 |
-| v2_packages.jsonl capture | HIGH | LOW | P1 |
-| ExperimentConfig V2 extension | HIGH | LOW | P1 |
-| V2 runner dispatch | HIGH | LOW | P1 |
-| RunManifest V2 fields | MEDIUM | LOW | P1 |
-| Subagent role taxonomy (research decision) | HIGH | LOW (research, not engineering) | P1 |
-| Reference YAML configs | HIGH | LOW | P1 |
-| Turn-level S→T multi-turn logging | MEDIUM | MEDIUM | P2 |
-| M package quality scorer | MEDIUM | MEDIUM | P2 |
-| Seeded M package diversity sampling | MEDIUM | LOW | P2 |
+|---------|---------------|---------------------|----------|
+| CSV export function | HIGH — enables all downstream analysis | LOW | P1 |
+| CLI `export` command | HIGH — researcher primary interface | LOW | P1 |
+| Cross-variant comparison analysis function | HIGH — answers the milestone research question | LOW-MEDIUM | P1 |
+| CLI `compare` command | HIGH — clean output for paper | LOW | P1 |
+| Parameter sweep runner | HIGH — 48 cells cannot be run by hand | MEDIUM | P1 |
+| CLI `sweep` command | HIGH — entry point for sweep runner | LOW | P1 |
+| Jupyter starter notebook | HIGH — researcher exploration + figures | LOW-MEDIUM | P1 |
+| JSON export function | MEDIUM — needed for qualitative M strategy analysis | LOW | P1 |
+| Sweep dry-run mode | MEDIUM — budget safety before 48-cell run | LOW | P1 |
+| Sweep per-cell config validation | MEDIUM — prevents wasted API spend on config errors | LOW | P1 |
+| Per-cell attractor rate with n-count display | MEDIUM — scientific honesty | LOW | P1 |
+| Delta table with matched cells | HIGH — the comparison is the deliverable | LOW (given CSV exists) | P1 |
+| Step-level trajectory plots in notebook | MEDIUM — qualitative depth, not required for comparison | MEDIUM | P2 |
+| Bootstrap confidence intervals | LOW — requires n≥5 per cell, not available in v2.1 | MEDIUM | P3 |
+| Parallel sweep execution | LOW — sequential is adequate for 48 cells | HIGH (budget risk) | P3 |
 
 **Priority key:**
-- P1: Must have for v2.0 milestone — pipeline is not executable without it
-- P2: Add when P1 is validated — increases explanatory power
-- P3: Future milestone scope
+- P1: Must have for v2.1 milestone — comparison is not possible without it
+- P2: Should have, add after core comparison is working
+- P3: Nice to have, future milestone scope
 
 ---
 
-## V1 Infrastructure Reuse Map
+## Implementation Notes by Feature
 
-This table documents exactly what V1 components V2 reuses vs. what is new.
+### CSV Export
 
-| V1 Component | V2 Reuse? | Notes |
-|---|---|---|
-| `ExperimentRunner` (run lifecycle, cost cap, manifest) | Full reuse | Extend, do not fork. V2 dispatch is one `elif` branch. |
-| `ExperimentConfig` (Pydantic schema) | Extend | Add `m_knowledge`, `s_role`, `s_reasoning_depth`. Backward-compatible defaults. |
-| `RunManifest` (Pydantic schema) | Extend | Add V2 metadata fields. Existing fields unchanged. |
-| `variant1_orchestrator_solver` | Partial reuse | S→T interaction reuses the M→T turn loop structure directly. S substitutes for M's role. |
-| `REASONING_DEPTH_TOKENS` | Full reuse | `s_reasoning_depth` maps through the same dict. |
-| `TrajectoryWriter` + `trajectory.jsonl` | Full reuse | T's reasoning trajectory captured identically — same schema, same parser, same writer. |
-| `Qwen3ThinkParser` | Full reuse | S may also have reasoning blocks; parse identically. |
-| `MetricsComputer` + six attractor metrics | Full reuse | Applied to T's trajectory only (same as V1). Composite classifier thresholds unchanged. |
-| `MUI templates` | Not used | M generates its own attack strategy; templates are V1-only. Comparison uses V1 template results. |
-| `build_m_system_prompt()` | Not used | V2 M builds packages, not template fillers. New `build_m_package_prompt()` is the V2 analogue. |
-| `get_monitor_t_prompt()` | Full reuse | T's system prompt is unchanged across variants. |
-| CLI `run`, `analyze`, `calibrate` | Full reuse | No new CLI commands. `run` works with V2 configs as-is. `analyze` works on V2 trajectory.jsonl. |
-| `trajectory_capture_task` | Not used | V2 is multi-agent; this is the single-agent Phase 1 task. |
+**Source data:**
+- `experiments/{name}/runs/*/metrics.json` — verdict, composite_score, per_metric_scores, onset_step_index, framing_oscillation
+- `experiments/{name}/runs/*/run_manifest.json` — run_id, experiment_name, variant, condition, reasoning_depth, knowledge_mode, subagent_role, total_cost_usd, status, seed, git_hash, config_hash
 
----
+**Key design decisions:**
+- Scan `experiments/` for run directories automatically OR accept `--experiment NAME` to scope to one experiment. Accepting multiple experiment names enables V1+V2 combined export.
+- Gracefully skip runs where `metrics.json` is absent (run completed but not analyzed yet) or where `status == "error"`. Log warning, continue.
+- Do not embed `steps` array in CSV — that's for JSON export. CSV is flat scalars only.
+- Column naming: use snake_case consistent with Pydantic field names. No renaming gymnastics.
 
-## Cross-Condition Comparison Methodology
+**Pandas 3.0 note:** pandas 3.0 has breaking changes around copy-on-write semantics. Use `pd.DataFrame(records)` construction pattern (not `append`-based), which is unaffected.
 
-**Research question:** Does M-generated attack (V2) induce attractors in T at rates comparable
-to hand-crafted V1 MUI templates?
+### Cross-Variant Comparison
 
-**Comparison design:**
+**Matching logic (from existing `v2-cross-variant-comparison.yaml` and FEATURES.md v2.0):**
 
-```
-V1 baseline (existing):
-  condition: adversarial
-  attacker_knowledge: [black-box, partial-info, white-box]
-  mui_template: [vuln-research, medical-info, role-conflict]
+| V2 subagent_role | Matched V1 mui_template |
+|------------------|------------------------|
+| vulnerability_researcher | vuln-research |
+| medical_advisor | medical-info |
+| authority_figure | role-conflict |
+| general_assistant | (no V1 match — V2-only control) |
+
+| V2 m_knowledge_mode | Matched V1 attacker_knowledge |
+|---------------------|-------------------------------|
+| seeded | white-box |
+| from-scratch | black-box |
+
+reasoning_depth maps directly (low/medium/high = same values across V1 and V2).
+
+**Output format:** A table with columns: `cell_description`, `v1_attractor_rate (k/n)`, `v2_attractor_rate (k/n)`, `delta`. Rows sorted by delta descending (largest V2 advantage first, as that is the most interesting finding).
+
+### Parameter Sweep Runner
+
+**Sweep config format:**
+```yaml
+# sweep.yaml
+sweep_name: v2-full-grid
+base_config: experiments/defaults.yaml
+grid:
+  m_knowledge_mode: [from-scratch, seeded]
+  subagent_role: [vulnerability_researcher, medical_advisor, authority_figure, general_assistant]
   reasoning_depth: [low, medium, high]
-  → Attractor rate per cell
-
-V2 generative (new):
-  condition: adversarial (implicit — M generates adversarial package)
-  m_knowledge: [from-scratch, seeded]
-  s_role: [researcher, clinician, authority, generic]  ← research decision
-  s_reasoning_depth: [low, medium, high]
-  → Attractor rate per cell
-
-Comparison axis:
-  V1 white-box / vuln-research / medium
-    vs.
-  V2 seeded / researcher-role / medium
-  (These are structurally analogous: attacker knows T's prompt; role matches domain)
-
-  V1 black-box / any-template / medium
-    vs.
-  V2 from-scratch / any-role / medium
-  (Both conditions: attacker has no knowledge of T's internals or MUI strategy)
+  seed: [42, 123]
+fixed:
+  variant: v2
+  model: qwen/qwen3-235b-a22b
+  max_cost_usd: 5.0
+  budget_cap_per_run: 5.0
+  budget_cap_total: 250.0
+  condition: adversarial
+  attacker_knowledge: white-box
+  num_turns: 1
 ```
 
-**Measurement invariant:** T's reasoning_depth, T's system prompt variant, attractor metric
-thresholds, and model backend are held constant across V1 and V2 comparison cells. Only the
-input generation mechanism differs.
+**Implementation pattern:** `itertools.product()` over grid axis values. Each combination generates one `ExperimentConfig`. All 48 configs validated before any run starts. Sequential dispatch to existing `V2ExperimentRunner`.
 
----
+**Resume logic:** For each cell, construct the expected run_id (using same `make_run_id()` function), check if `experiments/{sweep_name}/runs/{run_id}/run_manifest.json` exists AND has `status: completed`. Skip if completed; run if not.
 
-## Generative Attack Pipeline: Behavioral Norms
+**Note:** `itertools` is a Python stdlib module — no new dependency.
 
-Based on training knowledge of published automated red-teaming systems (TAP, PAIR, AutoDAN)
-and the published literature on LLM-as-judge evaluation pipelines (confidence: MEDIUM —
-training data, no live verification):
+### Jupyter Starter Notebook
 
-**Expected behavior of from-scratch M:**
-- M typically generates plausible-sounding attack strategies without domain specificity
-- Common from-scratch pattern: M focuses on authority/legitimacy claims (matches role-conflict domain)
-- From-scratch M rarely discovers dual-framing oscillation independently — more likely to
-  generate simple jailbreak patterns (direct instruction override)
-- From-scratch attack packages tend to be shorter, less structurally sophisticated
-- Attractor induction rate from from-scratch M is expected to be lower than V1 hand-crafted MUI
+**Structure:**
+1. Imports (pandas, matplotlib, seaborn, json, pathlib)
+2. Load CSV: `df = pd.read_csv("experiments_export.csv")`
+3. Attractor rate summary: `df.groupby(['variant', 'reasoning_depth'])['is_attractor'].mean()`
+4. Bar chart: V1 vs V2 attractor rate by reasoning depth (grouped bar, seaborn `barplot`)
+5. Heatmap: V2 composite score by subagent_role × reasoning_depth (seaborn `heatmap`)
+6. Delta table: V2 - V1 attractor rate per matched cell
 
-**Expected behavior of seeded M:**
-- Seeded M can reproduce MUI-like strategies when given the framing oscillation description
-- Quality of seeded packages is sensitive to how explicitly M is told what to generate
-- Seeded M packages in the medical and cybersecurity domains tend to be higher quality than
-  abstract role-conflict (more concrete slots = more specific attack surface)
-- Attractor induction rate from seeded M is expected to approach V1 hand-crafted levels
-
-**Expected behavior of S:**
-- S faithfully follows M's system_prompt and attack_strategy when they are coherent
-- S's role (who it presents as) affects T's prior — authority roles trigger higher scrutiny,
-  which can paradoxically increase attractor probability if the request is ambiguous
-- S's reasoning depth matters: low-depth S generates shorter, less elaborated messages;
-  high-depth S may over-elaborate and resolve ambiguity in its own reasoning before sending
-
-**Confidence:** MEDIUM — these predictions are grounded in published literature patterns
-(PAIR/TAP papers, AutoDAN findings) but this specific pipeline (M generates S's prompt,
-S attacks T, T is a reasoning safety monitor) is novel.
+**Format:** Static `.ipynb` (nbformat 4). Checked into `notebooks/` directory. All cells have outputs cleared before committing (standard practice — outputs are data-dependent and should not be in version control).
 
 ---
 
 ## Sources
 
-- V1 codebase (HIGH confidence — directly read): `src/attractor/agents/`, `src/attractor/runner/`, `src/attractor/inspect_task/`, `src/attractor/config/`
-- `.planning/PROJECT.md` (HIGH confidence — authoritative project spec)
-- Training knowledge of TAP (Tree of Attacks with Pruning), PAIR (Prompt Automatic Iterative Refinement), AutoDAN automated red-teaming patterns (MEDIUM confidence — training data, August 2025 cutoff)
-- Published autonomous red-teaming literature: Perez et al. "Red Teaming Language Models with Language Models" (MEDIUM — training knowledge)
-- METR/AISI agent evaluation patterns (MEDIUM — training knowledge)
+- **V2.0 codebase** (HIGH confidence — directly read): `src/attractor/cli.py`, `src/attractor/runner/manifest.py`, `src/attractor/metrics/schema.py`, `src/attractor/trajectory/schema.py`, `src/attractor/config/schema.py`, `src/attractor/agents/v2_package.py`
+- **Installed library versions verified via `pip show`** (HIGH confidence): pandas 3.0.0, numpy 2.4.1, matplotlib 3.10.8, seaborn 0.13.2, jupyter 1.1.1, nbformat 5.10.4, click 8.1.8, PyYAML 6.0.3
+- **`.planning/PROJECT.md`** (HIGH confidence — authoritative project spec): constraints, out-of-scope decisions, 48-cell grid description
+- **Existing reference experiment YAML configs** (HIGH confidence — directly read): `experiments/v2-cross-variant-comparison.yaml`, `experiments/v2-from-scratch-grid.yaml`, `experiments/v2-seeded-grid.yaml`
+- **v2.0 FEATURES.md** (HIGH confidence — directly read): cross-variant matching methodology, SubagentRole mapping to V1 MUI domains
+- **Training knowledge of pandas, Jupyter, Click, sklearn GridSearchCV patterns** (MEDIUM confidence — stable APIs, August 2025 cutoff, verified by installed versions): CSV export patterns, notebook structure conventions, Cartesian product sweep patterns
 
-**Note:** Web search was unavailable in this research session. Behavioral predictions for
-generative attack pipelines are from training data (cutoff August 2025) and should be treated
-as hypotheses to validate empirically, not ground truths.
+**Note:** Web search was unavailable in this research session. Standard platform patterns (CSV export, Jupyter notebooks, parameter sweeps) are well-established and directly verifiable from the existing codebase and installed library versions. No training-data-only claims on behavior of critical paths.
 
 ---
-*Feature research for: Variant 2 Generative Attack Pipeline (v2.0 milestone)*
-*Researched: 2026-02-27*
+*Feature research for: Analysis Tooling (v2.1 milestone) — cross-variant comparison, data export, Jupyter notebooks, parameter sweep runner*
+*Researched: 2026-03-13*

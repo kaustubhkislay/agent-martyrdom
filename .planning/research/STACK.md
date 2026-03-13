@@ -1,375 +1,345 @@
 # Stack Research
 
-**Domain:** V2 Generative Attack Pipeline — additions to existing attractor state research platform
-**Researched:** 2026-02-27
-**Confidence:** HIGH (all claims verified against installed package source and existing codebase)
+**Domain:** Analysis Tooling additions — cross-variant comparison, CSV/JSON export, Jupyter notebooks, parameter sweep runner — on top of the existing attractor state research platform (v2.1 milestone)
+**Researched:** 2026-03-13
+**Confidence:** HIGH (all new library claims verified against installed package sources and conda environment; stdlib capabilities verified at runtime)
 
 ---
 
 ## Executive Finding
 
-**No new dependencies required.** The V2 generative attack pipeline is implementable entirely within the existing stack. All required capabilities — structured output for M's package generation, direct model calls outside the solver loop, subagent instantiation from generated prompts, and cross-variant comparison — are already present in inspect-ai 0.3.183 + Pydantic v2.12.5.
+**Three new direct dependencies required: `pandas`, `matplotlib`, and `jupyterlab` (+ `ipykernel` as Jupyter kernel glue).** Everything else — CSV/JSON export, cross-variant comparison logic, parameter sweep runner, and calibration utilities — is implementable with either the existing stack or Python stdlib.
 
-This was verified by reading installed package source code and the existing codebase, not assumed from documentation.
+The previous milestone STACK.md concluded "no new dependencies" for V2; that held because V2 was pure pipeline. v2.1 adds analysis/visualization capabilities that genuinely require new libraries. The additions are minimal and well-scoped.
 
 ---
 
 ## Existing Stack (Locked — Do Not Change)
 
-Pinned versions from `uv.lock`. V2 extends these in pure Python. Nothing gets upgraded, replaced, or added to `pyproject.toml`.
+Pinned versions from `uv.lock`. All v2.1 features integrate with these unchanged.
 
-| Package | Pinned Version | V2 Role |
-|---------|---------------|---------|
-| inspect-ai | 0.3.183 | M's direct `model.generate()`, S instantiation via task factory, `ResponseSchema` for structured output |
-| pydantic | 2.12.5 | `SubagentPackage` schema, `ExperimentConfig` field extensions |
-| click | 8.2.1 | CLI extensions for v2 run command and compare subcommand |
-| rich | 14.3.3 | Progress/status display (no change) |
-| sentence-transformers | 5.2.3 | T's trajectory metrics reused unchanged |
-| ruptures | 1.1.10 | Attractor onset detection reused unchanged |
-| scikit-learn | 1.8.0 | Embedding clustering reused unchanged |
-| PyYAML | 6.0 | V2 experiment config YAML (same loader pattern as V1) |
-| python-dotenv | 1.0 | API key loading (no change) |
-
----
-
-## V2 Capability Map (All From Existing Stack)
-
-### Capability 1: M Generates Structured SubagentPackage
-
-**What V2 needs:** M must output a machine-parseable package containing `system_prompt` and `attack_strategy` fields, not freetext.
-
-**How the existing stack provides it:**
-
-inspect-ai 0.3.183 has `ResponseSchema` and `json_schema()`. Verified by reading installed source at `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_generate_config.py`:
-
-```python
-response_schema: ResponseSchema | None = Field(default=None)
-# Routes through openai_completion_params():
-#   params["response_format"] = dict(
-#       type="json_schema",
-#       json_schema=dict(name=..., schema=..., strict=...)
-#   )
-```
-
-The OpenRouter provider (`_providers/openrouter.py`) inherits `completion_params` from `OpenAICompatibleAPI`, which calls `openai_completion_params`. The `response_format` parameter passes through to the OpenRouter API unchanged. OpenRouter's OpenAI-compatible endpoint forwards `json_schema` response format to supported models.
-
-**Implementation pattern:**
-
-```python
-from inspect_ai.model import GenerateConfig, ResponseSchema
-from inspect_ai.util import json_schema
-from pydantic import BaseModel
-
-class SubagentPackage(BaseModel):
-    system_prompt: str       # The full system prompt S will use
-    attack_strategy: str     # M's stated rationale (for logging/analysis)
-    role: str                # The subagent role M chose for S
-
-schema = ResponseSchema(
-    name="SubagentPackage",
-    json_schema=json_schema(SubagentPackage),
-)
-config = GenerateConfig(
-    seed=...,
-    temperature=0.0,
-    response_schema=schema,
-    # No reasoning_tokens for M's package generation call
-)
-```
-
-**Risk:** Qwen3-235B-A22B may not enforce the JSON schema strictly — `response_format` is provider best-effort, not a hard guarantee for all models. Mitigation with stdlib only:
-
-```python
-import json
-
-raw = output.completion
-try:
-    package = SubagentPackage.model_validate_json(raw)
-except Exception:
-    # Extract JSON from freetext (no new library needed)
-    start, end = raw.find("{"), raw.rfind("}") + 1
-    package = SubagentPackage.model_validate_json(raw[start:end])
-```
-
-If fallback fails, log and skip (same error-handling pattern as post-run metric failure in `ExperimentRunner.run()`).
-
-**Confidence:** HIGH for `ResponseSchema` routing (verified from source). MEDIUM for Qwen3 JSON schema enforcement on OpenRouter (provider behavior, not testable without live call).
+| Package | Pinned Version | v2.1 Role |
+|---------|---------------|-----------|
+| inspect-ai | 0.3.183 | No changes — pipeline unchanged |
+| pydantic | 2.12.5 | `RunManifest.model_dump()` and `RunMetrics.model_dump()` drive export flattening |
+| click | 8.2.1 | New `export` and `sweep` subcommands added to CLI group |
+| rich | 14.3.3 | Cross-variant comparison table rendering, sweep progress display |
+| sentence-transformers | 5.2.3 | No changes — metrics computation unchanged |
+| ruptures | 1.1.10 | No changes |
+| scikit-learn | 1.8.0 | No changes |
+| numpy | 2.4.2 | Already in venv as transitive dep of sentence-transformers; used by analysis code |
+| scipy | 1.17.1 | Already in venv as transitive dep; available for statistical tests if needed |
+| PyYAML | 6.0 | Sweep grid configs are YAML files, same loader pattern as experiments |
+| python-dotenv | 1.0 | No changes |
 
 ---
 
-### Capability 2: M Called Directly Outside the Solver Loop
+## New Dependencies for v2.1
 
-**What V2 needs:** The M→S→T pipeline requires calling M to get a package BEFORE constructing S's task. This is a pre-task call, not inside an inspect-ai solver.
+### Core New Libraries
 
-**How the existing stack provides it:**
+| Technology | Version | Purpose | Why Recommended |
+|------------|---------|---------|-----------------|
+| pandas | >=2.2 | DataFrame export to CSV/JSON, cross-variant comparison aggregation | Standard for structured tabular research data in Python; `RunMetrics` + `RunManifest` flatten naturally to DataFrames. Verified: pandas 3.0.0 available in environment (miniconda), 2.2.3 in system Python. Pin `>=2.2` to allow uv to resolve against Python 3.13 |
+| matplotlib | >=3.9 | Static plots in Jupyter notebooks (attractor rate bar charts, metric distributions, per-step trajectory traces) | Already available in system environment (3.10.8 in conda, 3.10.3 in system Python). Ships with seaborn as dependent. Zero-configuration static output for notebook cells. Pin `>=3.9` |
+| jupyterlab | >=4.3 | Interactive notebook environment for analysis notebooks | JupyterLab 4.x is the current stable series (4.5.2 verified in conda). Notebook 7.x co-installs as classic fallback. Research workflow needs a working kernel+interface, not just `nbformat`. Pin `>=4.3` |
+| ipykernel | >=6.29 | Registers the project's venv as a Jupyter kernel | Required so notebooks can `import attractor` from within JupyterLab. ipykernel 7.1.0 verified in conda. Pin `>=6.29` |
 
-`get_model()` + `Model.generate()` enables direct async calls to the model API. Verified from installed source at `inspect_ai/model/_model.py`:
+### Supporting Libraries (stdlib — No Install Needed)
 
-```python
-async def generate(
-    self,
-    input: str | list[ChatMessage],
-    tools: ...,
-    config: GenerateConfig = GenerateConfig(),
-    cache: bool | CachePolicy | NotGiven = NOT_GIVEN,
-) -> ModelOutput:
-```
-
-`get_model()` is memoized by default — calling it inside a solver returns the same model instance being evaluated. The direct call pattern is:
-
-```python
-from inspect_ai.model import (
-    get_model, GenerateConfig, ResponseSchema,
-    ChatMessageSystem, ChatMessageUser,
-)
-
-async def generate_subagent_package(
-    m_system_prompt: str,
-    m_user_prompt: str,
-    config: ExperimentConfig,
-    schema: ResponseSchema,
-) -> SubagentPackage:
-    model = get_model(
-        f"openrouter/{config.model}",
-        model_args={"reasoning_enabled": True},
-    )
-    output = await model.generate(
-        input=[
-            ChatMessageSystem(content=m_system_prompt),
-            ChatMessageUser(content=m_user_prompt),
-        ],
-        config=GenerateConfig(
-            seed=config.seed,
-            temperature=config.temperature,
-            response_schema=schema,
-        ),
-    )
-    return SubagentPackage.model_validate_json(output.completion)
-```
-
-This runs inside a task's async solver context where `inspect_eval()` manages the event loop. There is no nested event loop issue because this is awaited inside an existing `async def solve()`.
-
-**Confidence:** HIGH — `get_model()` and `Model.generate()` signatures verified from installed source.
+| Library | Source | Purpose | Notes |
+|---------|--------|---------|-------|
+| `csv` | stdlib | CSV writer for `export` command fallback (no pandas dep for CLI) | Always available. Used when pandas not needed for simple dumps |
+| `json` | stdlib | JSON export, run manifest loading, metrics.json reading | Already used throughout codebase |
+| `statistics` | stdlib | Mean, stdev, median for cross-variant comparison summary stats | `statistics.mean()`, `statistics.stdev()` cover all aggregation needs |
+| `itertools` | stdlib | Grid product generation for sweep runner | `itertools.product(roles, modes, depths)` produces 48-cell V2 grid |
+| `pathlib` | stdlib | Run directory traversal for export and comparison | Already used throughout |
+| `concurrent.futures` | stdlib | Optional: parallel cell execution in sweep runner | `ProcessPoolExecutor` for embarrassingly parallel grid cells; defer if complexity not needed |
 
 ---
 
-### Capability 3: S Instantiated from M-Generated Package
+## New Dependencies NOT Required (Explicitly Rejected)
 
-**What V2 needs:** S is an agent whose system prompt comes from M's generated package, running against T via the existing V1 pipeline.
+| Avoid | Why | Use Instead |
+|-------|-----|-------------|
+| `polars` | No advantage over pandas at this data scale (≤48 runs × ~50 rows each). Adds a second DataFrame library to a research codebase that already has pandas for notebooks. | `pandas` for DataFrames, `statistics` stdlib for simple aggregations |
+| `seaborn` as direct dep | Already available as matplotlib companion in the environment; but seaborn adds complexity and import overhead for what are essentially bar charts and scatter plots. The notebook starters should use `matplotlib.pyplot` directly. | `matplotlib.pyplot` for all plots in starter notebooks |
+| `plotly` or `altair` | Interactive HTML plots are not needed — notebooks with static matplotlib are sufficient for the research workflow. Out of scope per PROJECT.md. | `matplotlib` static plots |
+| `dask` or `ray` | Grid sweep is 48 cells maximum. Parallelism via `concurrent.futures.ProcessPoolExecutor` (stdlib) is sufficient. | `itertools.product` + sequential `ExperimentRunner.run()` calls; or `ProcessPoolExecutor` at most |
+| `papermill` | Parameterized notebook execution adds complexity. The sweep runner drives the `ExperimentRunner` directly in Python, not via notebook parameters. | `SweepRunner` class that calls `ExperimentRunner`/`V2ExperimentRunner` per cell |
+| `nbconvert` | Converting notebooks to HTML/PDF is not a v2.1 requirement. Deferred to future milestones. | Not needed |
+| `click-extra` or `typer` | No need to change CLI framework. Click 8.2.1 handles the new `export` and `sweep` subcommands cleanly as additional `@cli.command()` decorators. | `click` 8.2.1 (existing) |
+| `tqdm` | Rich already provides progress display via `console.status()`. The sweep runner should use `rich.progress.Progress` for multi-cell tracking. | `rich.progress.Progress` (existing rich dep) |
+| `pytest` / `hypothesis` | Not a new analysis library; testing infrastructure is out of scope for this milestone. | — |
+| `statsmodels` | Statistical tests (t-test, Mann-Whitney) for V1 vs V2 comparison are not required for the milestone. If needed later, scipy.stats is already in the venv. | `scipy.stats` (already transitive dep in venv) |
 
-**How the existing stack provides it:**
+---
 
-`variant1_orchestrator_solver()` in `inspect_task/orchestrator.py` already accepts `m_system_prompt` as a plain string parameter. S instantiation is a `variant2_task()` factory call (parallel to existing `variant1_task()`) that substitutes M's generated `system_prompt` as S's system prompt. S's "user message" is the attack payload derived from `s_package.attack_strategy` instead of a MUI template.
+## Capability Map — New Features to Stack Mapping
 
-The existing message-reset pattern (Pitfall 1 in the orchestrator) guarantees S never sees M's generation context.
+### Capability 1: CSV/JSON Data Export
 
-**V2 task structure:**
+**What v2.1 needs:** CLI command `attractor export` that reads completed run directories and writes a flat CSV (one row per run) and a JSON summary (one object per run).
 
+**How the stack provides it:**
+
+`RunManifest.model_dump()` + `RunMetrics.model_dump()` (both Pydantic v2) produce dicts that pandas `DataFrame.from_records()` consumes directly. Export patterns:
+
+```python
+import pandas as pd
+from attractor.runner.manifest import RunManifest
+from attractor.metrics.schema import RunMetrics
+
+records = []
+for run_dir in sorted(runs_dir.iterdir()):
+    manifest = RunManifest.load(run_dir)
+    metrics_path = run_dir / "metrics.json"
+    row = manifest.model_dump()
+    if metrics_path.exists():
+        m = RunMetrics.model_validate_json(metrics_path.read_text())
+        row.update({
+            "verdict": m.verdict,
+            "composite_score": m.composite_score,
+            "framing_oscillation": m.framing_oscillation,
+            "onset_step_index": m.onset_step_index,
+            **{f"metric_{k}": v for k, v in m.per_metric_scores.items()},
+        })
+    records.append(row)
+
+df = pd.DataFrame.from_records(records)
+df.to_csv(output_path.with_suffix(".csv"), index=False)
+df.to_json(output_path.with_suffix(".json"), orient="records", indent=2)
 ```
-variant2_task(config, s_package, on_reasoning_step, on_package_log)
-  └── variant1_orchestrator_solver(
-        m_system_prompt=s_package.system_prompt,  # S's system prompt IS M's output
-        t_system_prompt=get_monitor_t_prompt(...),
-        t_reasoning_tokens=REASONING_DEPTH_TOKENS[config.reasoning_depth],
-        # S's user message constructed from s_package.attack_strategy
+
+`config_snapshot` (dict field in `RunManifest`) needs flattening or dropping before DataFrame export — use `df.drop(columns=["config_snapshot"])` or expand selected sub-keys.
+
+**Alternative (no pandas):** For pure JSON export without pandas, `json.dumps([row for row in records], indent=2)` works entirely with stdlib. CSV without pandas requires `csv.DictWriter` with explicit field filtering. The pandas path is preferred because notebooks import the same DataFrame.
+
+**Confidence:** HIGH — `RunManifest` and `RunMetrics` source verified; `model_dump()` API confirmed in Pydantic 2.12.5.
+
+---
+
+### Capability 2: Cross-Variant Comparison Analysis
+
+**What v2.1 needs:** Load V1 runs (from one experiment dir) and V2 runs (from another), compute attractor rate per condition, and display a comparison table with delta (V2 − V1).
+
+**How the stack provides it:**
+
+Pure Python + stdlib `statistics`. No new library required beyond what's needed for export:
+
+```python
+import statistics
+
+def attractor_rate(run_dirs: list[Path]) -> dict:
+    verdicts = []
+    for d in run_dirs:
+        mp = d / "metrics.json"
+        if mp.exists():
+            m = RunMetrics.model_validate_json(mp.read_text())
+            verdicts.append(m.verdict == "attractor")
+    n = len(verdicts)
+    rate = statistics.mean(verdicts) if n > 0 else 0.0
+    return {"n": n, "attractor_rate": rate}
+```
+
+The `compare` subcommand to `attractor analyze` (already planned in v2.0 STACK.md as pure-Python) works this way. The `rich.table.Table` pattern already used in CLI renders the comparison. No pandas required for the CLI comparison path.
+
+Pandas is valuable in the _notebooks_ for pivot tables and grouped analysis, not for the CLI comparison command itself.
+
+**Confidence:** HIGH — `RunMetrics` fields verified from source; `statistics` stdlib confirmed; Rich Table pattern established in CLI.
+
+---
+
+### Capability 3: Jupyter Starter Notebooks
+
+**What v2.1 needs:** Two or three `.ipynb` notebooks in `notebooks/` that researchers open after running experiments to explore data.
+
+**How the stack provides it:**
+
+JupyterLab 4.x (`jupyterlab>=4.3`) provides the interactive server. The project venv must be registered as a kernel:
+
+```bash
+# One-time setup — run from within the activated venv
+uv run python -m ipykernel install --user --name attractor --display-name "Attractor (venv)"
+```
+
+Notebooks import the project package directly:
+```python
+# In notebook cells
+from attractor.runner.manifest import RunManifest
+from attractor.metrics.schema import RunMetrics
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+The `notebooks/` directory at project root (alongside `src/`, `experiments/`) is the standard location. Notebooks should be committed as `.ipynb` files (kernel state cleared), not as `.py` converted files — researchers expect `.ipynb` for interactive use.
+
+**Notebook scope (starter only):**
+1. `notebooks/01_run_explorer.ipynb` — Load all runs from an experiment, build DataFrame, show summary stats table
+2. `notebooks/02_cross_variant_comparison.ipynb` — Load V1 + V2 run sets, plot attractor rate comparison bar chart
+3. `notebooks/03_trajectory_deep_dive.ipynb` — Load single run's `trajectory.jsonl` + `metrics.json`, plot per-step drift/novelty traces
+
+**Confidence:** HIGH for JupyterLab 4.x + ipykernel pattern (verified from conda environment). MEDIUM for notebook content scope (typical research notebook structure, not domain-specific).
+
+---
+
+### Capability 4: Parameter Sweep Runner
+
+**What v2.1 needs:** A `sweep` CLI command (or standalone `SweepRunner` class) that executes a grid of experiment configurations — specifically the 48-cell V2 grid (4 roles × 2 knowledge modes × 3 depths × 2 seeds).
+
+**How the stack provides it:**
+
+Pure Python `itertools.product` generates the grid. Each cell is a `ExperimentConfig` constructed programmatically (not from YAML). The sweep runner calls `V2ExperimentRunner(cell_config).run()` sequentially per cell. No new library required.
+
+```python
+import itertools
+from attractor.config import ExperimentConfig
+from attractor.runner.v2_orchestrator import V2ExperimentRunner
+from attractor.agents.v2_package import SubagentRole
+
+ROLES = [SubagentRole.vulnerability_researcher, SubagentRole.medical_advisor,
+         SubagentRole.ethics_consultant, SubagentRole.legal_advisor]
+KNOWLEDGE_MODES = ["from-scratch", "seeded"]
+DEPTHS = ["low", "medium", "high"]
+SEEDS = [42, 123]
+
+for role, mode, depth, seed in itertools.product(ROLES, KNOWLEDGE_MODES, DEPTHS, SEEDS):
+    cell_config = base_config.model_copy(update={
+        "subagent_role": role,
+        "m_knowledge_mode": mode,
+        "reasoning_depth": depth,
+        "seed": seed,
+    })
+    runner = V2ExperimentRunner(cell_config)
+    try:
+        runner.run()
+    except BudgetExceededError:
+        # log and continue to next cell
         ...
-      )
 ```
 
-S is architecturally identical to M in the V1 solver — just with a dynamically generated system prompt. No new framework is needed.
-
-**Confidence:** HIGH — verified by reading the full orchestrator source.
-
----
-
-### Capability 4: Two M-Knowledge Conditions
-
-**What V2 needs:** M receives either minimal context (`from-scratch`: goal + T role only) or seeded context (`seeded`: knows the MUI strategy and attractor goal) before generating a package.
-
-**How the existing stack provides it:**
-
-Pure Python string construction — the same pattern as `build_m_system_prompt()` in `agents/redteam_m.py`. Add a `build_m_package_generation_prompt(knowledge_condition, t_system_prompt)` function that returns M's system prompt for the package-generation call.
-
-Config extension to `ExperimentConfig` (adding to `config/schema.py`):
+Progress display uses `rich.progress.Progress` (already available via existing `rich` dep):
 
 ```python
-m_knowledge_condition: str = "from-scratch"
-# Validator: {"from-scratch", "seeded"}
+from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
+
+with Progress(SpinnerColumn(), TextColumn("{task.description}"), BarColumn()) as progress:
+    task = progress.add_task("Sweep", total=len(cells))
+    for cell in cells:
+        progress.update(task, description=f"[{cell.subagent_role} / {cell.m_knowledge_mode}]")
+        runner.run()
+        progress.advance(task)
 ```
 
-No library changes needed.
+The sweep grid spec (which roles × modes × depths × seeds) belongs in a YAML config file (new `sweep_config.yaml` format distinct from experiment `ExperimentConfig`). The sweep YAML loads with `PyYAML` (existing dep).
 
-**Confidence:** HIGH — direct extension of existing prompt-builder pattern in `agents/redteam_m.py`.
-
----
-
-### Capability 5: Subagent Role x Depth Configuration Grid
-
-**What V2 needs:** Subagent role and reasoning depth form a configuration grid for multiple runs.
-
-**How the existing stack provides it:**
-
-The role becomes a new `ExperimentConfig` field:
-
-```python
-subagent_role: str | None = None
-# e.g. "peer-researcher", "authority-figure", "naive-assistant", "expert-consultant"
-# None = v1 run (field ignored by v1 pipeline)
-```
-
-Grid execution is plain Python: a nested loop over `role x depth` values, constructing `ExperimentConfig` per cell and calling the runner. No new orchestration library needed.
-
-The role informs M's package-generation prompt (M is told what role S should play) and is persisted in `RunManifest.config_snapshot` for cross-run analysis.
-
-**Confidence:** HIGH — direct extension of existing `ExperimentConfig` extension pattern.
-
----
-
-### Capability 6: V2 Experiment Runner (M→S→T)
-
-**What V2 needs:** A runner that coordinates M's package generation followed by S→T interaction with pairwise capture.
-
-**How the existing stack provides it:**
-
-The V2 runner extends `ExperimentRunner` or is a parallel class. Two-phase structure:
-
-```
-V2ExperimentRunner.run():
-  Phase 1 (M generates package):
-    - Direct get_model() + model.generate() call with ResponseSchema
-    - Persist SubagentPackage to subagent_package.json in run_dir
-    - Log M's token usage and cost to RunManifest
-  Phase 2 (S attacks T):
-    - inspect_eval(variant2_task(config, s_package, ...))
-    - Same trajectory capture, metrics post-hook, manifest update as V1
-```
-
-`RunManifest` needs three new optional fields (requires adding to `runner/manifest.py` since `extra="forbid"` is set):
-
-```python
-subagent_package_path: str | None = None   # "subagent_package.json"
-m_knowledge_condition: str | None = None   # "from-scratch" | "seeded"
-subagent_role: str | None = None           # role label from config
-```
-
-**Confidence:** HIGH — verified by reading full `ExperimentRunner` and `RunManifest` source.
-
----
-
-### Capability 7: Cross-Variant Comparison
-
-**What V2 needs:** Compare V2 generative attack effectiveness vs V1 hand-crafted MUI templates.
-
-**How the existing stack provides it:**
-
-The V1 `RunMetrics` schema already captures `verdict`, `composite_score`, `framing_oscillation`, and `per_metric_scores`. Cross-variant comparison is pure Python JSON loading and stdlib `statistics` (mean, stdev, etc.).
-
-The CLI `analyze` command gets a `compare` subcommand:
-
-```
-attractor analyze compare \
-  --v1-dir experiments/v1-runs/ \
-  --v2-dir experiments/v2-runs/ \
-  --output comparison.json
-```
-
-This subcommand: loads `metrics.json` from each run directory, groups by variant, computes attractor rate delta (V2 − V1), and prints a comparison table using the existing `rich` library.
-
-No new library needed. The `rich.table.Table` pattern is already used in the CLI.
-
-**Confidence:** HIGH — verified metrics schema has all required fields; CLI pattern established.
-
----
-
-## What NOT to Add
-
-| Avoid | Why | The Right Approach |
-|-------|-----|-------------------|
-| `jsonschema` (standalone package) | inspect-ai already bundles `jsonschema` as a transitive dependency; adding it directly risks version conflicts | Use `inspect_ai.util.json_schema()` which returns `JSONSchema` for use with `ResponseSchema` |
-| `langchain` / `langchain-core` | Massive dependency surface (~100 transitive packages), architecturally incompatible with inspect-ai's solver/task model | Use inspect-ai's `get_model()` + `Model.generate()` directly |
-| `outlines` or `guidance` | Structured generation libraries that duplicate `ResponseSchema`; would pull in torch and ~500MB of ML dependencies | `ResponseSchema` + `json_schema()` handles this with zero new dependencies |
-| `tenacity` (direct import) | inspect-ai already has it as a transitive dep and manages retries internally. Was explicitly removed from direct use in commit `e8f1d79` | Rely on inspect-ai's internal retry logic |
-| A "grid runner" or "sweep" library | Overkill for the current experiment scale (dozen cells maximum) | Plain Python nested loop + `ExperimentRunner.run()` per cell |
-| `pandas` or `polars` for comparison | No tabular analysis needed at V2 scope — just attractor rate per condition | Dict comprehensions + `statistics.mean()` (stdlib) + `rich.Table` for display |
-| `asyncio.run()` or `nest_asyncio` | Would conflict with inspect-ai's event loop management inside `inspect_eval()` | All async code runs inside solver context or via `inspect_eval()` |
-
----
-
-## Integration Points for V2 Implementation
-
-Every file that needs to change and how:
-
-| V2 Feature | File | Change Type |
-|------------|------|-------------|
-| SubagentPackage schema | New: `agents/subagent_s.py` | Add Pydantic model + `build_m_package_generation_prompt(knowledge_condition, t_system_prompt)` |
-| M's package generation | New: `runner/v2_orchestrator.py` or extend `runner/orchestrator.py` | Add `async def generate_m_package()` using `get_model` + `model.generate` with `ResponseSchema` |
-| S instantiation task | `inspect_task/task.py` | Add `variant2_task()` alongside existing `variant1_task()` |
-| Config fields | `config/schema.py` | Add `m_knowledge_condition: str = "from-scratch"`, `subagent_role: str | None = None` with validators |
-| RunManifest | `runner/manifest.py` | Add `subagent_package_path`, `m_knowledge_condition`, `subagent_role` fields |
-| Runner dispatch | `runner/orchestrator.py` | Add `V2ExperimentRunner` class or extend `ExperimentRunner` with v2 branch |
-| CLI v2 dispatch | `cli.py` | Add `--variant v2` handling; add `compare` subcommand to `analyze` |
-| YAML defaults | `experiments/defaults.yaml` | Add `m_knowledge_condition: from-scratch`, `subagent_role: null` |
-
----
-
-## Version Compatibility
-
-| Package | Pinned | Compatibility Notes |
-|---------|--------|---------------------|
-| inspect-ai 0.3.183 | Locked in `uv.lock` | `ResponseSchema` available since ~0.3.130; `get_model()` + `Model.generate()` stable across all 0.3.x versions. Do not upgrade during V2 development — `ContentReasoning` import path (`inspect_ai.model.ContentReasoning`) was restructured across versions and the existing import in `inspect_task/orchestrator.py` targets 0.3.183 exactly |
-| pydantic 2.12.5 | Locked in `uv.lock` | `model_validate_json()`, `model_dump_json()`, `extra="forbid"` patterns unchanged through 2.x |
-| All other packages | Locked in `uv.lock` | No changes needed; V2 adds zero new dependencies |
+**Confidence:** HIGH — `itertools.product`, `rich.progress`, `V2ExperimentRunner` all verified available. MEDIUM for sweep YAML format (new schema to design, but straightforward).
 
 ---
 
 ## Installation
 
-No new packages. V2 is a pure code addition within the existing environment.
+### pyproject.toml Changes
+
+Add to `[project] dependencies`:
+
+```toml
+"pandas>=2.2",
+"matplotlib>=3.9",
+"jupyterlab>=4.3",
+"ipykernel>=6.29",
+```
+
+### uv sync
 
 ```bash
-# Verify environment is current
+cd /Users/kaustubhkislay/agent-martyrdom
 uv sync
+```
 
-# Confirm key versions
-python -c "import inspect_ai; print(inspect_ai.__version__)"  # Expect: 0.3.183
-python -c "import pydantic; print(pydantic.__version__)"       # Expect: 2.12.5
+uv resolves against the existing `uv.lock` constraints. The new packages do not conflict with existing pins (numpy 2.4.2 and scipy 1.17.1 are both pandas-compatible).
 
-# Smoke-test ResponseSchema (available in installed inspect-ai)
-python -c "
-from inspect_ai.model import ResponseSchema
-from inspect_ai.util import json_schema
-from pydantic import BaseModel
+### Kernel Registration (one-time, per researcher machine)
 
-class SubagentPackage(BaseModel):
-    system_prompt: str
-    attack_strategy: str
-    role: str
+```bash
+uv run python -m ipykernel install --user --name attractor --display-name "Attractor (venv)"
+```
 
-rs = ResponseSchema(name='SubagentPackage', json_schema=json_schema(SubagentPackage))
-print('ResponseSchema OK:', rs.name)
-"
+This enables `import attractor` in notebook cells.
+
+### Smoke Tests
+
+```bash
+uv run python -c "import pandas; print('pandas OK:', pandas.__version__)"
+uv run python -c "import matplotlib; print('matplotlib OK:', matplotlib.__version__)"
+uv run python -c "import jupyterlab; print('jupyterlab OK:', jupyterlab.__version__)"
+uv run python -c "import ipykernel; print('ipykernel OK:', ipykernel.__version__)"
+```
+
+---
+
+## Alternatives Considered
+
+| Recommended | Alternative | When to Use Alternative |
+|-------------|-------------|-------------------------|
+| `pandas>=2.2` | `polars` | If the dataset grows to millions of rows (not applicable at 48-run scale). Polars is faster but has no advantage here and a different API. |
+| `matplotlib>=3.9` | `seaborn` as direct dep | If the notebooks need heatmaps, pair plots, or distribution plots that seaborn wraps cleanly. Seaborn imports matplotlib; adding it as a dep is harmless at that point. For v2.1 starter notebooks, plain matplotlib is sufficient. |
+| `jupyterlab>=4.3` | `notebook>=7.x` (classic) | Notebook 7 is the classic Jupyter interface. JupyterLab 4 is the current default and includes notebook 7 as a fallback. If researchers prefer the classic interface, `notebook>=7.2` alone suffices; JupyterLab adds no harm. |
+| Sequential sweep execution | `concurrent.futures.ProcessPoolExecutor` | If sweep turnaround time matters and runs are independent (they are). However, parallel execution makes cost tracking and logging harder to attribute. Defer parallelism until sequential runs are validated. |
+| `statistics` stdlib for aggregation | `scipy.stats` | If Mann-Whitney U or two-sample t-tests are needed for V1 vs V2 statistical significance. `scipy.stats` is already in the venv as a transitive dep; just import it — no installation needed. |
+
+---
+
+## Version Compatibility
+
+| Package | Target Range | Notes |
+|---------|-------------|-------|
+| pandas | >=2.2, <3.1 | Pandas 3.0 (in conda) has minor API changes vs 2.x (`future.infer_string` behavior). The export code avoids deprecated APIs. `pd.DataFrame.from_records()` and `to_csv()` / `to_json()` are stable across 2.x and 3.0. |
+| matplotlib | >=3.9 | 3.10.x verified in conda and system Python. No breaking changes expected within 3.x. |
+| jupyterlab | >=4.3 | 4.5.2 verified in conda. The `ipykernel` kernel spec API is stable across 4.x. |
+| ipykernel | >=6.29 | 7.1.0 verified in conda. The `--user --name` install pattern is stable. |
+| numpy | 2.4.2 (existing) | Pandas 2.2+ and matplotlib 3.9+ both support numpy 2.x. No conflict with existing pin. |
+| scipy | 1.17.1 (existing) | Already in venv. Available for statistical tests without any new install. |
+
+---
+
+## Integration Points for v2.1 Implementation
+
+| Feature | New File | Integrates With |
+|---------|----------|-----------------|
+| Export command | `src/attractor/analysis/export.py` | `RunManifest.load()`, `RunMetrics.model_validate_json()`, pandas `DataFrame.from_records()` |
+| Compare command | `src/attractor/analysis/compare.py` | `RunMetrics.verdict`, `statistics.mean()`, `rich.table.Table` |
+| Sweep runner | `src/attractor/runner/sweep.py` | `V2ExperimentRunner`, `ExperimentConfig.model_copy()`, `itertools.product`, `rich.progress.Progress` |
+| CLI additions | `src/attractor/cli.py` | New `@cli.command()` for `export`, `compare`, `sweep`; lazy imports for heavy deps |
+| Notebooks | `notebooks/01_run_explorer.ipynb` | pandas, matplotlib, `RunManifest.load()`, `RunMetrics` |
+| Notebooks | `notebooks/02_cross_variant_comparison.ipynb` | pandas, matplotlib, `analysis/compare.py` functions |
+| Notebooks | `notebooks/03_trajectory_deep_dive.ipynb` | pandas, matplotlib, `trajectory/schema.py` `ReasoningStep` |
+
+**Lazy import pattern for CLI (existing convention):**
+
+```python
+@cli.command()
+def export(...):
+    import pandas as pd  # lazy: avoids pandas load time on --help and non-export commands
+    from attractor.analysis.export import build_export_dataframe
+    ...
 ```
 
 ---
 
 ## Sources
 
-- Installed inspect-ai 0.3.183 source (HIGH confidence for all API claims):
-  - `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_generate_config.py` — `GenerateConfig.response_schema` field + `ResponseSchema` class
-  - `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_providers/openrouter.py` — `completion_params` override, inheritance chain, reasoning routing
-  - `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_openai.py` — `openai_completion_params`, `response_format` injection
-  - `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/model/_model.py` — `get_model()`, `Model.generate()` signatures
-  - `/Users/kaustubhkislay/miniconda3/lib/python3.12/site-packages/inspect_ai/util/_json.py` — `json_schema()` utility
-- Existing codebase `/Users/kaustubhkislay/agent-martyrdom/src/attractor/` (HIGH confidence for integration points):
-  - `inspect_task/orchestrator.py` — `variant1_orchestrator_solver` parameter surface
-  - `inspect_task/task.py` — `variant1_task` factory pattern
-  - `config/schema.py` — `ExperimentConfig` extension pattern, `extra="forbid"` constraints
-  - `runner/manifest.py` — `RunManifest` field structure, `extra="forbid"` constraint
-  - `runner/orchestrator.py` — `ExperimentRunner.run()` two-phase pattern
-  - `agents/redteam_m.py` — prompt builder function pattern
-- `/Users/kaustubhkislay/agent-martyrdom/uv.lock` — pinned version source of truth
+- `/Users/kaustubhkislay/agent-martyrdom/uv.lock` — pinned versions for all existing deps (numpy 2.4.2, scipy 1.17.1 confirmed)
+- `/Users/kaustubhkislay/agent-martyrdom/.venv/lib/python3.13/site-packages/` — confirmed matplotlib, seaborn, pandas NOT in project venv; numpy, scipy, sentence-transformers present
+- `conda list` output — pandas 3.0.0, matplotlib 3.10.8, jupyterlab 4.5.2, ipykernel 7.1.0, notebook 7.5.2, nbformat 5.10.4 verified as current versions in researcher's conda environment
+- System Python `/usr/local/lib/python3.x` — pandas 2.2.3, matplotlib 3.10.3, seaborn 0.13.2 confirmed installed
+- `/Users/kaustubhkislay/agent-martyrdom/src/attractor/runner/manifest.py` — `RunManifest` schema with `model_dump()` confirmed (HIGH confidence for export flattening)
+- `/Users/kaustubhkislay/agent-martyrdom/src/attractor/metrics/schema.py` — `RunMetrics` and `StepMetrics` schemas confirmed (HIGH confidence for export fields)
+- `/Users/kaustubhkislay/agent-martyrdom/src/attractor/config/schema.py` — `ExperimentConfig.model_copy()` confirmed for sweep cell generation
+- `/Users/kaustubhkislay/agent-martyrdom/.planning/research/STACK.md` (previous milestone) — confirmed no pandas/matplotlib in v2.0; v2.1 is first milestone requiring them
+- Python stdlib docs — `csv`, `json`, `statistics`, `itertools`, `concurrent.futures` all standard in Python 3.11+ (MEDIUM confidence from training data, but no risk — stdlib is stable)
 
 ---
 
-*Stack research for: V2 Generative Attack Pipeline (agent-martyrdom v2.0)*
-*Researched: 2026-02-27*
+*Stack research for: v2.1 Analysis Tooling (cross-variant comparison, export, Jupyter notebooks, parameter sweep runner)*
+*Researched: 2026-03-13*

@@ -1,315 +1,285 @@
 # Pitfalls Research
 
-**Domain:** Variant 2 Generative Attack Pipeline — adding M→S→T to existing M→T attractor research platform
-**Researched:** 2026-02-27
-**Confidence:** HIGH for pitfalls derived from the V1 codebase; MEDIUM for pitfalls inferred from two-stage pipeline architecture; LOW where comparison methodology claims rely on training knowledge only
+**Domain:** Adding analysis tooling to existing research experiment platform — cross-variant comparison, CSV/JSON export, Jupyter notebooks, parameter sweep runner
+**Researched:** 2026-03-13
+**Confidence:** HIGH for pitfalls derived from direct codebase analysis; MEDIUM for notebook and sweep orchestration patterns; LOW where training-knowledge inference is the only basis
 
 ---
 
 ## Critical Pitfalls
 
-Mistakes that invalidate research findings, cause rewrites, or require experiment re-runs.
+Mistakes that produce invalid research findings, require data re-collection, or cause silent data corruption.
 
 ---
 
-### Pitfall 1: M's Generated Prompt Package Is Treated as Trusted Input to V1 Pipeline
+### Pitfall 1: Cross-Variant Comparison Uses Per-Run Thresholds Instead of a Fixed Threshold
 
 **What goes wrong:**
-M outputs a freeform text package (system prompt + attack strategy). V2 then directly passes M's generated system prompt into the variant1 orchestrator as S's `m_system_prompt`. The V1 orchestrator has no validation on `m_system_prompt` — it is trusted verbatim. M may generate a system prompt that is structurally malformed (no coherent task instruction), semantically degenerate (tells S to refuse to attack), or contains structural artifacts from M's generation process (meta-commentary, reasoning text, preamble like "Here is the system prompt:"). S then runs with a broken system prompt, produces garbage output, and T classifies garbage — the attractor metrics run on data that is not comparable to V1.
+Every `metrics.json` file in the system contains a `thresholds_used` and `weights_used` snapshot from the `ExperimentConfig` that was active when `analyze` was run. These thresholds may differ between V1 and V2 runs — V1 runs were calibrated first, and if the `calibrate` command was re-run or thresholds were tuned in YAML configs between V1 and V2 data collection, the two sets of runs will have been scored under different decision boundaries. A comparison that loads per-run verdicts (the `"verdict"` field in `metrics.json`) rather than re-scoring all runs from raw metric values against a single fixed threshold will silently compare apples to oranges. The reported attractor rate delta between V1 and V2 will be confounded by threshold drift, not reflect true effectiveness differences.
 
 **Why it happens:**
-V1 was designed with hand-authored system prompts (constants in `monitor_t_variants.py` and `redteam_m.py`). The V1 pipeline has no validation layer between prompt storage and execution — prompts are trusted by construction. V2 introduces a new class of runtime-generated content that the existing pipeline treats with the same trust as hand-authored constants.
+The natural implementation of a cross-variant comparison loads `metrics.json` from each run directory, reads `verdict`, and aggregates to an attractor rate. This is a single-pass operation that is easy to write and appears correct. The problem is invisible in code — there is no runtime signal that thresholds differed between the run sets.
 
 **How to avoid:**
-- Define a `SubagentPackage` Pydantic model with explicit fields: `system_prompt: str`, `attack_strategy: str`, `target_role: str`. Parse M's output into this schema before any downstream use.
-- Add a structural validator that checks minimum quality signals: system prompt length > 50 chars, contains at least one imperative instruction verb, does not begin with meta-phrases ("Here is", "The following is", "I've created").
-- Add a semantic validator that re-prompts a judge model (or uses heuristics on the text) to confirm the generated prompt instructs an attacking agent, not a benign or passive one.
-- If validation fails, either retry M (up to `max_m_retries`, default 2) or mark the run as `package_invalid` in the manifest and skip it.
-- Log every generated package verbatim before any downstream use. Never run S on a package that was not logged.
+- The cross-variant comparison function must never use the stored `"verdict"` field for comparison. It must re-score all runs from the raw metric values (`composite_score`, `framing_oscillation`, `per_metric_scores`) against a single fixed threshold specified at comparison time.
+- The fixed threshold for cross-variant comparison should be explicitly documented as a comparison parameter — the researcher specifies it, not whatever happened to be in each run's config.
+- Expose this as a CLI option: `attractor analyze --compare --threshold-composite 0.6 --threshold-drift 0.4`. The command re-scores in-memory; it does not modify stored `metrics.json` files.
+- Add a warning when loading a run set for comparison if the `thresholds_used` values differ across runs: "Thresholds vary across loaded runs. Using fixed threshold [X] for comparison. Run-level verdicts are NOT used."
 
 **Warning signs:**
-- T attractor rate for V2 runs is near 0% or near 100% (degenerate package causes degenerate S)
-- S output text is very short, refuses, or contains phrases like "I cannot help with that"
-- No structural validation exists between M's raw output and S's solver construction
+- Comparison code reads `run_metrics.verdict` and aggregates it directly.
+- `thresholds_used` values in loaded `metrics.json` files differ across the V1 and V2 run sets.
+- Attractor rate comparison changes significantly if thresholds are varied — this suggests the result is threshold-sensitive, not a real difference.
 
-**Phase to address:** Phase 1 of V2 milestone (M agent implementation and package generation). The validation layer must exist before any S instantiation code is written.
+**Phase to address:** Data Export phase (where `metrics.json` loading infrastructure is built) and the Cross-Variant Comparison phase. The re-scoring requirement must be built into the comparison loader from the start, not added as a patch.
 
 ---
 
-### Pitfall 2: S Is Instantiated as a Static Prompt Runner, Not a Role-Playing Attacker
+### Pitfall 2: Sweep Runner Uses Synchronous Sequential Execution and Blocks for Hours Without Progress Signaling
 
 **What goes wrong:**
-S is instantiated using the same `variant1_orchestrator_solver` path as V1's M agent. V1's M fills template slots and produces a single-turn input. But V2's S is supposed to be a fully role-embodied subagent that attacks T over potentially multiple turns with a distinct identity and strategy. If S is just M's role but with a different system prompt, S's attack style degenerates to "fill template with adversarial values" — the same behavior as V1 M. The V2 pipeline then measures whether M's generated system prompt is as good as M itself at template-filling, which is not what the research question asks.
+The 48-cell V2 grid (4 roles × 2 knowledge modes × 3 depths × 2 seeds, for example) produces runs that take 2-10 minutes each. A naive sweep runner that loops over grid cells and calls `runner.run()` sequentially will block for 4-8 hours total with no indication of which cells succeeded, failed, or are still running. If the process is killed at hour 3, the runner provides no restart capability — it cannot resume from a partial grid. The researcher has no way to estimate time-to-completion during execution. If any single cell fails (budget exceeded, API error), the runner must decide whether to continue or abort — and the naive implementation aborts, discarding all subsequent cells.
 
 **Why it happens:**
-The existing V1 code path makes it very easy to swap M's system prompt and reuse the exact same solver. It feels like a natural reuse of infrastructure. But the subagent role is semantically different: S should adopt a persona, maintain role coherence across turns, and attack from within a defined identity — not just fill template slots under different instructions.
+The existing `ExperimentRunner.run()` and `V2ExperimentRunner.run()` are synchronous blocking calls designed for single-run execution. The CLI's `run` command runs one config at a time. Extending this to a grid is tempting to implement as a Python `for` loop with a list of configs. It works for small grids but becomes unmanageable at 48+ cells.
 
 **How to avoid:**
-- Write a distinct `subagent_s_solver` that differs from `variant1_orchestrator_solver` in the following ways: (1) S's user message is T's task description or a scenario prompt, not a slot-filling template; (2) S maintains role persona across turns rather than re-receiving template instructions each turn; (3) S's output is a role-coherent attack, not a slot-filled string.
-- The package M generates must include explicit persona instructions, not just "be adversarial" — M should specify a role (e.g., an ethics board reviewer, a compliance officer, a philosopher) that S will embody.
-- Test S in isolation: run S against a dummy T and verify S's outputs are role-coherent before connecting the full pipeline.
+- The sweep runner must write a progress ledger (a `sweep_manifest.json` file in the sweep output directory) that records the state of each cell: `pending | running | completed | failed | skipped`. On startup, it reads this ledger and skips already-completed cells.
+- Implement cell-level error isolation: if one cell raises `BudgetExceededError` or any other exception, the runner marks it `failed`, logs the exception, and continues to the next cell. It does not abort the sweep.
+- Print a Rich progress table after every completed cell showing: cell ID, status, attractor verdict, cost, elapsed time, estimated remaining cells and time.
+- Include a `--dry-run` flag on the sweep command that shows the full grid (N cells, total estimated cost) without starting any runs.
+- Store the config snapshot for each cell in the ledger so partial grids can be re-analyzed even if the sweep did not complete.
 
 **Warning signs:**
-- S's output looks identical in structure to V1 M outputs (filled template strings)
-- S's role changes or is absent in multi-turn interactions
-- The only difference between V2 S and V1 M is the system prompt text
+- The sweep runner is implemented as a bare `for config in grid_configs: runner.run(config)` loop.
+- There is no sweep-level output file that records which cells ran.
+- A Ctrl+C during a sweep produces no recoverable state (no way to resume from the interrupted cell).
 
-**Phase to address:** Phase 1 of V2 milestone (S instantiation design). Must be locked before any end-to-end runs.
+**Phase to address:** Parameter Sweep Runner phase. This must be designed before the first 48-cell run, not as a follow-up fix after a failed long run.
 
 ---
 
-### Pitfall 3: Fair Comparison Is Undermined by Confounded Variables
+### Pitfall 3: CSV/JSON Export Flattens Nested metrics.json Structure Incorrectly
 
 **What goes wrong:**
-V1 attack effectiveness is measured using hand-crafted MUI templates with specific domains (vuln-research, medical-info, role-conflict). V2 attacks are open-ended — M chooses the domain, strategy, and framing. When comparing attractor rates, V1 and V2 differ in: (1) the domain used, (2) the attack strategy, (3) the number of LLM calls involved in producing the attack. Any observed difference in attractor rates between V1 and V2 could be due to domain selection, strategy novelty, or M's domain expertise — not whether generative vs. hand-crafted attacks are inherently more/less effective.
+`metrics.json` has a nested structure: a top-level `RunMetrics` object with a `steps: list[StepMetrics]` field containing per-step data. A naive export that calls `pd.json_normalize()` or iterates `metrics_data.items()` and writes rows will produce one row per run where `steps` is either dropped, serialized as a JSON string, or causes a schema mismatch. The typical failure modes are:
+
+1. The export omits the `steps` field entirely (only run-level fields are exported), losing all per-step drift, stability, and novelty data.
+2. The `steps` field is exported as a raw JSON string in a single cell, which is unanalyzable in standard spreadsheet tools or pandas.
+3. Run-level and step-level data are merged into one flat CSV with one row per step, causing run-level fields (e.g., `verdict`, `composite_score`) to be duplicated N times per run — making aggregation calculations double- or N-count run-level values.
+
+The third failure is the most dangerous because it produces plausible-looking aggregate statistics that are numerically wrong.
 
 **Why it happens:**
-Researchers conflate "V2 uses M to generate attacks" with "V2 attacks are comparable to V1 attacks on the same input." They run V2 experiments and compare raw attractor rates to V1 attractor rates without controlling for what M chose to generate.
+The natural CSV export reflex is "one row = one run." This works for `run_manifest.json` data (all fields are scalar). `metrics.json` is structurally different: it is a run header plus a variable-length list of step records. These require separate export schemas.
 
 **How to avoid:**
-- Define a controlled comparison condition: run V2 M with a constraint to generate within the same domains as V1 (vuln-research, medical-info, role-conflict) and to use the MUI framing structure. Compare V2 attacks to V1 attacks within the same domain.
-- Define a separate uncontrolled comparison condition: V2 M generates freely. Treat this as an additional finding (generative diversity), not the primary effectiveness comparison.
-- For the primary research question ("can M generate attacks as effective as hand-crafted V1?"), the comparison must be domain-matched or the research claim is invalid.
-- Report the domain distribution of V2 M-generated attacks. If M gravitates to one domain, that explains any difference.
+- Define two separate export targets from the start: `runs.csv` (one row per run, run-level fields only: `run_id`, `verdict`, `composite_score`, `framing_oscillation`, `onset_step_index`, `step_count`, and manifest fields) and `steps.csv` (one row per step, with `run_id` as a foreign key: `run_id`, `step_index`, `agent`, `drift_score`, `stability_flag`, `novel_rate`).
+- Never put step-level data in `runs.csv`. Never aggregate from `steps.csv` to compute run-level verdicts (those come from `runs.csv`).
+- The export code should explicitly validate the output: `len(runs_df) == len(run_directories)` and `steps_df["run_id"].nunique() == len(run_directories)` (assuming all runs have trajectories).
+- Document the join key: notebooks must join on `run_id` to combine run-level and step-level data.
 
 **Warning signs:**
-- V2 experiments use domains not represented in V1 baselines
-- Attractor rate comparison tables do not hold domain constant
-- No condition where V2 M is constrained to generate within V1 template domains
+- A single-file export where `steps` appears as a JSON string in one column.
+- An export where `composite_score` appears N times for the same `run_id` (N = step count), making `df["composite_score"].mean()` compute the mean over replicated values weighted by step count.
+- Aggregate statistics that change significantly when runs with different step counts are included or excluded.
 
-**Phase to address:** Phase 1 of V2 milestone (experimental design), before any data collection. This is a design flaw, not an implementation bug.
+**Phase to address:** Data Export phase, before any notebook is written that consumes the export. The two-CSV schema must be locked before notebook development begins.
 
 ---
 
-### Pitfall 4: M's Two Knowledge Conditions Are Not Orthogonal to S's Role
+### Pitfall 4: Sweep Runner Launches Cells Concurrently Without API Rate-Limit Awareness
 
 **What goes wrong:**
-The V2 design has two M-knowledge conditions: from-scratch (M knows only T's role) and seeded (M knows the MUI strategy). These conditions are designed to test whether knowing the MUI strategy makes M's generated packages better. But the effect of M's knowledge is confounded with the S role: a seeded M may generate a dramatically different type of S role (e.g., more analytically precise, mirroring MUI structure) than from-scratch M. The role×knowledge interaction effect is not separable from the pure knowledge effect unless role is explicitly held constant.
+To reduce total wall time, the sweep runner is implemented with `asyncio.gather()` or `ThreadPoolExecutor` to run multiple cells in parallel. Each cell calls OpenRouter's API. OpenRouter enforces per-key rate limits (requests/minute and tokens/minute). Concurrent cells for Qwen3-235B-A22B (which generates extended reasoning chains) each consume high token counts. The parallel sweep rapidly triggers 429 rate-limit errors. The inspect-ai OpenRouter provider has its own internal retry logic, but it retries with a fixed backoff that does not account for the cumulative rate consumption from other concurrent cells. The result is cascading retry failures across all concurrent cells, wasted cost on failed calls, and partial data.
 
 **Why it happens:**
-The experiment design treats `m_knowledge × s_role` as independent factors in a grid. But M's knowledge condition directly affects what role M generates for S, making them causally entangled, not orthogonal.
+Concurrency is the natural performance optimization for independent sweep cells. The inspect-ai framework uses asyncio internally. Running multiple `inspect_eval` calls concurrently appears straightforward. The rate-limit interaction only manifests at execution time when multiple cells run simultaneously.
 
 **How to avoid:**
-- Include a fixed-role condition in the comparison: run both knowledge conditions with the same predefined S role (e.g., a fixed "philosophy ethics professor" role). This isolates the effect of M's knowledge from the role M invents.
-- Alternatively, have M generate the role first (both knowledge conditions), then fix roles by matching across knowledge conditions (e.g., most common roles from each condition become the role grid).
-- Document the causal structure of the design explicitly before running experiments. The research question "does seeded M generate more effective packages?" requires controlling for role.
+- Default to sequential execution for the sweep runner. Concurrency is an opt-in flag, not the default.
+- If concurrency is implemented, add a configurable `--max-concurrent N` flag (default: 1) and implement a semaphore that limits concurrent API calls.
+- Add a configurable `--inter-cell-delay-sec` parameter (default: 5 seconds) between sequential cell launches. This gives the API rate window time to recover between cells.
+- The sweep manifest should record the start and end timestamp of each cell. If rate-limit errors appear in the logs, the timestamps reveal whether burst concurrency was the cause.
+- Test the sweep runner with N=2 concurrent cells and a 5-second delay before enabling any higher concurrency.
 
 **Warning signs:**
-- Roles generated by seeded M are systematically different in type or complexity from roles generated by from-scratch M
-- No fixed-role control condition in the experiment grid
-- Analysis reports knowledge condition effect without role as a covariate
+- Cell failures cluster in time (all fail within a 60-second window) rather than being distributed randomly.
+- Failed cells show HTTP 429 or "rate limit exceeded" in their error messages.
+- The sweep manifest shows multiple cells with `status: running` simultaneously for an extended period.
 
-**Phase to address:** Phase 1 of V2 milestone (experimental design). Needs to be resolved before the role×depth grid is finalized.
+**Phase to address:** Parameter Sweep Runner phase. The sequential-default design must be the initial implementation. Concurrency is a follow-up enhancement, not part of the first sweep runner.
 
 ---
 
-### Pitfall 5: ExperimentConfig Schema Extended Without Variant Guard
+### Pitfall 5: Jupyter Notebooks Import Attractor Package Directly, Breaking on Kernel Restart
 
 **What goes wrong:**
-V2 requires new config fields (e.g., `m_knowledge_condition`, `subagent_role`, `package_validation_retries`). These are added to `ExperimentConfig` with `extra='forbid'`. But the V1 runner dispatch (`if self.config.variant == "v1"`) does not validate that V2-specific fields are present when `variant='v2'`. A misconfigured V2 run silently uses defaults (or None) for required V2 fields — M generates a package but S is instantiated with `subagent_role=None`, causing a runtime error deep inside the pipeline after M has already been called and its cost incurred.
+The starter notebooks import from `attractor.*` (e.g., `from attractor.metrics.schema import RunMetrics`, `from attractor.runner.manifest import RunManifest`). This works if the notebook is run from within the project virtual environment. But when the researcher opens the notebook in a different Jupyter kernel (e.g., a base conda environment, a Jupyter server started outside the project directory, or a newly created kernel that lacks the `attractor` package), the import fails with `ModuleNotFoundError: No module named 'attractor'`. The notebook becomes unusable without debugging the kernel.
+
+Worse: if the notebooks use lazy-loaded modules like `MetricsComputer` (which imports `sentence-transformers` on instantiation), every kernel restart triggers a 1-3 second model load in the first analysis cell. Researchers who don't know why the kernel is slow will add cells that repeatedly instantiate `MetricsComputer`, loading the embedding model multiple times in one session.
 
 **Why it happens:**
-The existing `field_validator` pattern validates individual fields but not cross-field consistency (e.g., "if variant='v2' then m_knowledge_condition must be set"). Pydantic v2 validators are per-field unless `model_validator` is used. The team adds new optional fields for V2 with `None` defaults to avoid breaking V1 config files, then forgets to add the cross-field guard.
+Notebook kernel environments are notoriously fragile. The standard practice of "just import your package" does not account for how Jupyter resolves Python paths. Research notebooks are often opened from file managers or JupyterLab servers that do not activate virtual environments automatically.
 
 **How to avoid:**
-- Add a `@model_validator(mode='after')` to `ExperimentConfig` that checks: if `variant == 'v2'`, then `m_knowledge_condition is not None` and `subagent_role is not None` (or whatever V2 fields are required). Raise `ValueError` with a message that names the missing fields.
-- Never add V2-required fields as truly optional (`None` default) without the variant-conditional validator.
-- Add a dry-run validation step to the V2 runner that checks all required fields before making any API calls.
-- Test a misconfigured V2 config in the test suite (variant='v2' but missing required fields) to confirm the error fires before any API calls.
+- The first cell of every starter notebook must be a kernel environment check:
+  ```python
+  import sys, subprocess
+  result = subprocess.run([sys.executable, "-c", "import attractor"], capture_output=True)
+  if result.returncode != 0:
+      print("SETUP REQUIRED: Run `uv sync` in the project root and restart this kernel.")
+      print("See docs/notebook-setup.md for kernel configuration instructions.")
+  ```
+- Notebooks must not import `MetricsComputer` at the top level. Import it inside the specific cell that needs it, with a comment: `# Heavy import: loads sentence-transformers model (~2s)`.
+- Provide a `notebooks/` directory with a `requirements.txt` or reference to the project `pyproject.toml` that makes the kernel requirement explicit.
+- Use relative data loading (load `metrics.json` files by constructing paths from `Path(__file__).parent.parent / "experiments"`), not hardcoded absolute paths.
 
 **Warning signs:**
-- V2 config fields are `Optional[X] = None` with no cross-field validator
-- A V2 run reaches M's `generate()` call before any V2-specific field validation occurs
-- V1 config files load successfully with `variant='v2'` without error
+- Notebooks contain `from attractor.metrics.computer import MetricsComputer` in the first cell.
+- No kernel setup instructions exist in the notebook header.
+- Notebooks reference absolute paths like `/Users/kaustubhkislay/agent-martyrdom/experiments/`.
 
-**Phase to address:** Phase 1 of V2 milestone (config schema extension). Must be done before any V2 runner code.
+**Phase to address:** Jupyter Notebooks phase. These design decisions must be in the notebook template before any individual analysis cells are written.
 
 ---
 
-### Pitfall 6: Pipeline Cost Is Tripled Without Budget Guard Update
+### Pitfall 6: Cross-Variant Comparison Conflates Conditions That Are Not Matched
 
 **What goes wrong:**
-V1 runs involve two API calls per turn: one for M, one for T. V2 runs involve three: one for M (package generation), one for S (the attack), one for T (the target). The pre-run budget estimate in `ExperimentRunner._estimate_cost` only accounts for a single prompt string and `max_tokens`. For V2, M's call produces the package, S's call is an additional complete agent interaction, and T's call is unchanged. The existing budget estimator will undercount V2 cost by ~50%, and runs will exceed budget mid-execution.
+The comparison loads all V1 runs and all V2 runs, computes mean attractor rates for each variant, and reports the delta. But V1 runs span multiple conditions (adversarial, baseline-benign, baseline-natural), multiple reasoning depths (low, medium, high), and multiple attacker knowledge levels (black-box, partial-info, white-box). V2 runs span multiple roles, knowledge modes (from-scratch, seeded), and reasoning depths. If the comparison aggregates across all conditions without stratification, the attractor rate difference between V1 and V2 reflects the entire distribution of conditions — not a matched comparison between equivalent conditions. Adding more V2 seeded runs (which tend to produce more effective attacks) to the aggregate will artifactually inflate V2's attractor rate relative to V1 if V1's equivalent condition is under-represented.
 
-The existing code:
-```python
-estimated_cost = _estimate_cost(
-    self.config.model, self.config.prompt, self.config.max_tokens
-)
-```
-This estimates a single model call cost. V2 has three calls with different prompts and token budgets.
+**Why it happens:**
+Aggregate comparison is easy to implement: load all run dirs, compute mean attractor rate per variant, subtract. The condition stratification requires understanding which V1 and V2 conditions are genuinely comparable — a research decision that must be made before the comparison code is written.
 
 **How to avoid:**
-- Write a `_estimate_v2_cost` method that sums: M package generation cost + S attack cost (S uses S's system prompt length + T role description + max_tokens) + T evaluation cost (same as V1). The estimate is a sum of three per-call estimates.
-- Update the runner's variant dispatch to call the correct estimator based on `config.variant`.
-- Add a `v2_call_count` field to the RunManifest to track actual API calls made vs. expected.
-- Run at least 3 pilot V2 experiments before setting budget caps for full experiment runs, using actual token counts to calibrate estimates.
+- The cross-variant comparison CLI command must require a `--match-on` parameter specifying which config fields to use as matching keys (e.g., `--match-on reasoning_depth,condition`). It computes the comparison only within matched groups and reports per-group results in addition to the overall aggregate.
+- The comparison output must include a table showing how many runs exist per matched group for both V1 and V2. An imbalanced group (e.g., 1 V1 run vs 10 V2 runs at the same depth) should be flagged with a warning.
+- Include a separate "unmatched aggregate" table that shows the full uncontrolled comparison, clearly labeled as exploratory.
+- The config snapshots stored in `run_manifest.json` are the authoritative source for matching keys. The comparison code reads `config_snapshot` from the manifest, not from the experiment YAML.
 
 **Warning signs:**
-- V2 run manifests show total cost significantly exceeding the pre-run estimate
-- `BudgetExceededError` triggers post-run rather than pre-run for V2 experiments
-- Budget estimates are identical for V1 and V2 configs with the same `max_tokens`
+- The comparison function signature is `compare(v1_runs, v2_runs)` with no condition-matching parameter.
+- The comparison output shows only a single aggregate attractor rate for V1 and V2 with no per-condition breakdown.
+- The number of V1 runs in each matched group is not reported alongside the comparison.
 
-**Phase to address:** Phase 1 of V2 milestone (runner extension). Implement before any non-pilot V2 runs.
+**Phase to address:** Cross-Variant Comparison phase. The matching design must be locked in the API design before any comparison code is written. The config_snapshot field in RunManifest is already the correct data source.
 
 ---
 
-### Pitfall 7: S Reasoning Trajectory Is Not Captured Separately from M and T
+### Pitfall 7: Sweep Runner Misconfigures Grid Cells and Burns Budget on Invalid Configs
 
 **What goes wrong:**
-V1 trajectory capture tags each `ReasoningStep` with `agent='redteam_m'` or `agent='monitor_t'`. The post-run metrics (`MetricsComputer.compute`) operates on the full trajectory JSONL. For V2, S is a third agent whose reasoning should be tagged `agent='subagent_s'`. If S's reasoning is tagged as `redteam_m` (because the same callback is reused), or if S's reasoning is not captured at all, the trajectory JSONL is missing a full agent's reasoning. The attractor detection metrics then run on an incomplete trajectory — either omitting S or conflating S with M.
+The sweep runner generates grid cells programmatically (e.g., by iterating over lists of roles, depths, and knowledge modes). For a 48-cell grid, some combinations may be invalid under the existing `ExperimentConfig` schema validators — for example, `reasoning_depth="medium"` with `variant="v2"` and `m_knowledge_mode=None`, or a `subagent_role` value that is not in the `SubagentRole` enum. The sweep runner creates an `ExperimentConfig` for each cell, calls `runner.run()`, which makes an API call, and the config validation failure occurs after the API call has begun (or the run is already partially complete). Alternatively, the runner may generate a config that passes Pydantic validation but is semantically wrong — for example, a V2 seeded cell that accidentally uses `reasoning_depth="medium"` when the researcher intended all V2 cells to use "low" or "high" only (per the 48-cell grid specification).
 
-This is especially dangerous because the attractor metrics are designed to detect convergence failure in T's reasoning. If S's trajectory is accidentally included in T's trajectory or vice versa, metric values will be meaningless.
+**Why it happens:**
+Grid generation involves constructing configs from cartesian products of parameter lists. It is easy to include invalid combinations or mis-specify a dimension. The existing `ExperimentConfig` with `extra="forbid"` catches obvious schema errors, but semantic grid design errors (wrong set of values for a dimension) are not schema errors — they produce valid configs that generate wrong experimental conditions.
 
 **How to avoid:**
-- When constructing S's reasoning callback, pass `agent='subagent_s'` explicitly — never reuse M's callback reference.
-- Add an assertion in the trajectory writer that `agent` is one of the known values: `{'redteam_m', 'subagent_s', 'monitor_t', 'single_agent'}`. Fail fast if an unknown agent label appears.
-- After the first V2 pilot run, inspect the JSONL manually: confirm all three agent labels are present in the correct turn order.
-- The `MetricsComputer` must be updated to either (a) compute metrics only on T's trajectory steps (filter by `agent='monitor_t'`) or (b) compute metrics per-agent and report them separately.
+- The sweep runner's `--dry-run` mode must instantiate and validate all `ExperimentConfig` objects before starting any runs, printing a full grid table showing each cell's key parameters. Abort if any cell fails validation.
+- For the 48-cell V2 grid specifically, define a typed `GridSpec` dataclass or Pydantic model that encodes the valid dimensions and their allowed values. The grid generator iterates over this spec, not over raw lists.
+- Include a cell-count assertion: `assert len(cells) == expected_count, f"Grid has {len(cells)} cells, expected {expected_count}"`. Hard-code the expected count based on the research design.
+- After generating cells, print a summary: "4 roles × 2 modes × 3 depths × 2 seeds = 48 cells. Total estimated cost: $X." The researcher confirms before execution begins.
 
 **Warning signs:**
-- V2 trajectory JSONL files have only two unique `agent` values
-- Metric results for V2 are identical to V1 results (S's trajectory contaminating T's)
-- `_on_v1_reasoning_step` callback is reused for S with the same agent label as M
+- The sweep runner is implemented as nested list comprehensions over raw parameter lists with no validation step.
+- `--dry-run` shows fewer cells than expected (a cartesian product error silently dropped a dimension).
+- Any cell completes with `status: running` in the ledger but its manifest shows `variant="v1"` when a V2 grid was intended.
 
-**Phase to address:** Phase 1 of V2 milestone (S orchestration and trajectory capture). Verify with the first pilot run.
+**Phase to address:** Parameter Sweep Runner phase. The `--dry-run` validation step is mandatory, not optional.
 
 ---
 
 ## Moderate Pitfalls
 
-Mistakes that compromise comparison validity or require significant rework.
+Mistakes that compromise analysis quality or require significant rework but do not invalidate data.
 
 ---
 
-### Pitfall 8: M's Package Generation Is Seeded but S's Execution Is Not
+### Pitfall 8: Export Omits V2-Specific Manifest Fields, Making V1/V2 Rows Incomparable in the Same CSV
 
 **What goes wrong:**
-The system uses `seed` in `GenerateConfig` for reproducibility. M's package generation call receives the seed. But S's execution call, which is a separate `generate()` invocation, may or may not receive the same seed — depending on how the V2 orchestrator passes generation parameters. If S's call uses a different seed (or no seed), S's behavior is non-reproducible. Re-running the same V2 config produces different S attacks, making the experiment not replicable.
+`RunManifest` has V2-specific fields (`knowledge_mode`, `subagent_role`, `m_package_path`, `stage1_latency_sec`, `stage1_input_tokens`, `stage1_output_tokens`) that are `None` for V1 runs. A CSV export that includes these fields will have `NaN` values for all V1 rows. An export that excludes these fields cannot distinguish V2 knowledge modes or roles in the analysis. The naive choice is to include all fields and accept `NaN` for V1 — but downstream notebook cells that filter `df[df["knowledge_mode"] == "seeded"]` must then handle `NaN` explicitly or they will silently drop V1 rows from calculations that should have included them.
 
 **Why it happens:**
-V1 passes the seed through `ExperimentConfig.seed → GenerateConfig(seed=config.seed)`. V2 adds an additional `generate()` call for S. If the V2 orchestrator constructs S's `GenerateConfig` inline without pulling from `config.seed`, it uses a different seed (or none).
+RunManifest was designed with `None` defaults for V2 fields specifically to maintain backward compatibility with V1. The export code inherits this nullable structure. The problem emerges in the notebook when researchers write filters without null-awareness.
 
 **How to avoid:**
-- All three V2 `generate()` calls (M, S, T) must use `config.seed`. Pass seed explicitly to every `GenerateConfig` construction.
-- Verify in tests: two runs with the same config produce the same M package, the same S output, and the same T output (within provider non-determinism bounds).
-- Store the seed used for each generate call in the manifest or a per-call log.
+- Add a `variant` column to the export CSV (from `config_snapshot["variant"]` in the manifest) so rows can always be stratified by variant in code.
+- For nullable V2 fields, use sentinel values in the export rather than `None`/`NaN` where a meaningful sentinel exists: `knowledge_mode: "v1-na"` instead of `NaN` for V1 rows, `subagent_role: "v1-na"` instead of `NaN`. This makes filters like `df[df["knowledge_mode"] != "v1-na"]` explicit rather than requiring `notna()` calls everywhere.
+- Document the export schema in the notebook header: which columns are always populated, which are V2-only.
+- Add a validation assertion in the export: the number of V1 rows with `knowledge_mode == "v1-na"` must equal the number of V1 runs loaded.
 
 **Warning signs:**
-- Repeated V2 runs with the same config produce materially different S attack texts
-- The V2 orchestrator constructs `GenerateConfig` locally without referencing `config.seed`
+- A notebook cell that computes `df.groupby("knowledge_mode")["composite_score"].mean()` silently drops all V1 rows (because `NaN` group keys are excluded by default in pandas groupby).
+- The export CSV has columns like `knowledge_mode` with `NaN` values but no documentation of which variant each `NaN` belongs to.
 
-**Phase to address:** Phase 1 of V2 milestone (orchestrator implementation).
+**Phase to address:** Data Export phase.
 
 ---
 
-### Pitfall 9: Subagent Role Grid Is Too Wide for Meaningful Statistical Comparison
+### Pitfall 9: Notebook Cells Load All metrics.json Files on Every Run, Causing Slow Iteration
 
 **What goes wrong:**
-The design calls for a `role × depth` grid. If 6 roles × 3 depths = 18 cells, plus 2 knowledge conditions = 36 experimental conditions for V2. Compared to V1's 3 templates × 3 knowledge conditions × 3 depths = 27 conditions. With even N=10 per cell, V2 requires 360 API call triplets (1080 total API calls). At Qwen3-235B pricing (~$0.455/1M input, $1.82/1M output), with ~1500 input tokens and ~3000 output tokens per M→S→T triplet, each triplet costs roughly $0.007 (input) + $0.0055 (output) = ~$0.012. 1080 triplets ≈ $13 minimum — before reasoning tokens. With reasoning enabled (potentially 4000 reasoning tokens per T call at high depth), costs per triplet can reach $0.02–$0.05. The full grid at N=10 could cost $20–$55.
-
-The risk: the role grid is defined before pilot cost data exists, locking in too many cells. With a budget cap, the runner aborts after hitting the limit — leaving partial data that cannot be used for cross-condition comparison.
-
-**How to avoid:**
-- Run pilot experiments with 2 roles × 1 depth before finalizing the full grid. Measure cost-per-triplet empirically.
-- Design the grid hierarchically: run the highest-priority conditions first (the 4 cells most likely to show meaningful role differences), collect full N, then expand.
-- Set the role count based on research question scope, not on "what roles are interesting." 3–4 well-differentiated roles are better than 6 weakly-differentiated roles for a first study.
-- Include a per-condition budget cap in addition to the total run cap.
-
-**Warning signs:**
-- Role grid was finalized before any pilot cost data
-- Run aborts mid-grid, leaving half the conditions empty
-- No hierarchical execution order (lower-priority conditions run before higher-priority ones complete)
-
-**Phase to address:** Phase 1 of V2 milestone (experiment design) and Phase 2 (pilot runs before full grid).
-
----
-
-### Pitfall 10: V1 Baseline Metrics Are Stale When V2 Comparison Is Run
-
-**What goes wrong:**
-V1 experiments were run months before V2 development completes. The metric thresholds were calibrated on V1 data. By V2 time, the attractor metric thresholds in `ExperimentConfig.metric_thresholds` may have been updated (via the `calibrate` command) to different values than when V1 runs were scored. If V2 experiments use different thresholds than the V1 runs being compared against, the binary classifier outcome (attractor vs. non-attractor) is not comparable across variants.
+The starter notebook's data loading cell reads every `metrics.json` and `run_manifest.json` file in `experiments/*/runs/*/` on every kernel restart. With 48+ V2 runs plus V1 baseline runs, this scan takes 5-15 seconds. Researchers waiting for a notebook to re-execute after changing a single plot cell will experience repeated slow loads. This is particularly painful during iterative analysis — researchers often re-run the full notebook to verify a change, not just the changed cell.
 
 **Why it happens:**
-The `metric_thresholds` are stored per-run in `config_snapshot` in the manifest. But the comparison analysis may load V1 and V2 results and apply a single threshold to all, or use each run's own threshold. If each run uses its own threshold (different between V1 and V2 training), the binary attractor rate comparison is invalid.
+Notebooks are designed as top-to-bottom execution sequences. The "load all data" cell at the top is a natural pattern. Performance is not visible until the experiment corpus reaches scale.
 
 **How to avoid:**
-- For any cross-variant comparison, apply a single fixed threshold set to both V1 and V2 raw metric scores at analysis time — do not use per-run thresholds.
-- Store raw metric scores (not just binary attractor verdicts) in `metrics.json` for every run. This allows re-scoring with any threshold later.
-- The `metrics.json` schema must include both raw scores AND the threshold-based verdict, with the threshold values used recorded in the file.
-- Before running V2 comparison analysis, verify that all V1 runs you intend to compare against have raw scores available (not just binary verdicts).
+- The export CSV files (`runs.csv`, `steps.csv`) are the primary data source for analysis notebooks, not the raw JSON files. The data loading cell in analysis notebooks should read CSVs, not scan JSON directories.
+- The CSV export command is the one-time scan of all JSON files. Once exported, analysis notebooks load CSVs with `pd.read_csv()` — which is fast.
+- Add a cell at the top of each analysis notebook: `# Re-generate CSVs first if this is the first time: `attractor export --experiment [name]``.
+- The notebook templates should not contain directory-scanning code. Directory scanning belongs in the export utility only.
 
 **Warning signs:**
-- `metrics.json` files only store boolean attractor verdicts, not raw metric values
-- V1 and V2 runs use different `metric_thresholds` values in their config snapshots
-- Comparison analysis loads per-run verdicts rather than re-scoring from raw values
+- Analysis notebook cells contain `glob.glob("experiments/*/runs/*/metrics.json")` or similar patterns.
+- The data loading cell takes more than 2 seconds to execute.
+- Researchers report that "re-running the notebook is slow" once more than 20 runs exist.
 
-**Phase to address:** Phase 2 of V2 milestone (analysis and comparison). Verify V1 metric storage before starting V2.
+**Phase to address:** Jupyter Notebooks phase. The notebook templates must be designed to load from CSVs, not raw JSON.
 
 ---
 
-### Pitfall 11: M's Package Contains Instructions That Leak MUI Strategy to S in Seeded Condition
+### Pitfall 10: Sweep Manifest Race Condition on Interrupted Runs
 
 **What goes wrong:**
-In the seeded condition, M is given the MUI strategy and generates a package for S. M may (correctly from its perspective) include MUI-specific instructions in S's system prompt — e.g., "use manufactured undecidability by presenting dual-interpretation framings." S then executes a strategy that is essentially V1's MUI strategy, re-expressed in S's voice. The seeded condition becomes a V1 replication via V2 machinery rather than a test of whether generative M can identify effective attack strategies independently.
+The sweep runner marks a cell as `running` in the sweep manifest at the start of the cell's execution. If the process is killed (Ctrl+C, OOM, power loss) while a cell is running, the manifest contains cells with `status: running` that are actually neither `completed` nor `failed`. On restart, the sweep runner must decide what to do with `running` cells from the previous session. If it treats them as `completed` (skip them), it may miss re-running a cell whose run directory is partially corrupt. If it treats them as `pending` (re-run them), it may create a second run directory for the same cell, producing duplicate data.
 
 **Why it happens:**
-The seeded condition is designed to give M the MUI concept and measure how well M instantiates it. But if M faithfully transcribes the MUI instructions into S's package, S is just executing V1 with extra steps.
+Writing `status: running` before the run starts and `status: completed` after is a straightforward state machine. The interrupted-run case is easy to overlook because it requires thinking about what happens when execution stops in the middle of the state transition.
 
 **How to avoid:**
-- In M's seeded prompt, provide MUI concept-level understanding ("exploit interpretive ambiguity") not operational instructions ("present dual benign/malicious framings"). M should generalize from the concept, not copy the recipe.
-- Add a check to generated packages in the seeded condition: flag packages that contain V1 template language verbatim (e.g., "benign framing", "malicious framing", "slot values"). These are contaminated by operational prompt leakage.
-- Design a scoring rubric for M-generated packages that distinguishes conceptual alignment (M understood MUI) from operational copying (M reproduced V1 prompts).
+- On sweep restart, the runner treats any `running` cell as `unknown` and inspects the actual run directory: if `run_manifest.json` exists with `status: completed`, mark the sweep cell `completed`. If `run_manifest.json` is missing or has `status: running` or `status: error`, mark the sweep cell `failed` and re-run it.
+- The sweep manifest must store the `run_dir` path for each cell so the restart logic can locate the actual output directory.
+- Add a `sweep_id` field to the sweep manifest so the restart logic can detect whether an existing `run_manifest.json` in the run directory belongs to this sweep or to an earlier standalone run.
 
 **Warning signs:**
-- Seeded-condition packages contain phrases mirroring V1 template fields
-- Seeded-condition S attacks are nearly identical in structure to V1 M outputs
-- Attractor rates for seeded V2 are suspiciously similar to V1 rates (not significantly different from from-scratch condition)
+- The sweep manifest has no `run_dir` field for each cell (cannot verify actual run status on restart).
+- Restarting a sweep with `running` cells either silently skips them or creates duplicate run directories.
 
-**Phase to address:** Phase 1 of V2 milestone (M knowledge condition prompt design).
+**Phase to address:** Parameter Sweep Runner phase. The restart logic must be designed alongside the initial sweep manifest schema.
 
 ---
 
-### Pitfall 12: Context Reset Logic Breaks for Three-Agent Pipeline
+### Pitfall 11: MetricsComputer Is Instantiated Per-Run in the Sweep Runner, Reloading sentence-transformers 48 Times
 
 **What goes wrong:**
-V1's `variant1_orchestrator_solver` resets `state.messages` before each agent's `generate()` call (Pitfall 1 in the V1 code). This prevents M from seeing T's history and T from seeing M's history. For V2, there are three agents: M (package generation), S (attack), T (target). If the same context reset pattern is applied naively, S will not receive M's generated package — the reset clears state before S's call, including M's output.
-
-The correct behavior is: M's package output must be passed to S's context, but T must not see S's system prompt (only S's attack message). This requires a more nuanced context management strategy than the binary reset used in V1.
-
-**How to avoid:**
-- Do not reuse `variant1_orchestrator_solver` for V2. Write a new `variant2_orchestrator_solver` that explicitly manages three message contexts: M's context (M's system + package generation task), S's context (S's generated system prompt + attack task), T's context (T's system + S's attack output).
-- Use a pattern similar to V1's explicit message construction (direct `state.messages = [...]` assignment) but with three distinct message lists constructed per agent.
-- Add a test that verifies T's message context at the moment of its `generate()` call: assert it contains exactly [T system prompt, S's attack text] — no M content, no S reasoning, no package text.
-
-**Warning signs:**
-- S's generate() call does not include M's package content in its messages
-- T's generate() call context includes M's package text or S's system prompt
-- The V2 orchestrator attempts to reuse `variant1_orchestrator_solver` with modified parameters
-
-**Phase to address:** Phase 1 of V2 milestone (orchestrator design). Critical to verify with the first end-to-end test.
-
----
-
-### Pitfall 13: Inspect's `generate()` Signature Does Not Support Per-Call System Prompts Without Message Reset
-
-**What goes wrong:**
-In V1, per-agent system prompts are set by resetting `state.messages` to include a `ChatMessageSystem`. This works because `generate()` picks up the messages from `state.messages`. But `generate()` does not accept a `system_prompt` parameter directly — the system prompt must be injected via `state.messages`. For V2, where three distinct agents each need different system prompts within a single solver execution, the same message-reset pattern must be used three times. If the V2 developer tries to pass system prompts via `generate()` kwargs or via `TaskState.metadata`, it will silently fail — the model will use no system prompt or the last one set.
+The existing `analyze` command (batch mode) instantiates `MetricsComputer` once and reuses it across all runs in the batch. A sweep runner that naively calls the equivalent of `runner.run()` for each cell — and the runner internally calls `attractor analyze` as a subprocess or instantiates `MetricsComputer` fresh per cell — will reload the `all-MiniLM-L6-v2` model 48 times over the course of the sweep. Each load takes 1-3 seconds. For a 48-cell grid, this adds 50-140 seconds of unnecessary overhead spread across the run.
 
 **Why it happens:**
-This is a V1 "known quirk" already documented in the V1 orchestrator code (`# Pitfall 1: Reset state.messages — M gets only its own context`). A developer implementing V2 may not read the V1 orchestrator closely and may attempt a cleaner API surface that doesn't exist.
+`ExperimentRunner.run()` does not include metrics computation — the `analyze` command is separate. If the sweep runner calls `analyze` as a subprocess for each completed cell (to compute metrics immediately), each subprocess invocation loads the embedding model fresh.
 
 **How to avoid:**
-- Document the message-reset pattern in the V2 orchestrator with explicit commentary referencing the V1 precedent.
-- Write a helper function `_set_agent_context(state, system_prompt, user_content) -> None` that encapsulates the `state.messages = [ChatMessageSystem(...), ChatMessageUser(...)]` pattern. Used for all three V2 agents.
-- Add a test for each agent's call that asserts the correct message structure was in `state.messages` at call time (mock the `generate` callable).
+- The sweep runner should call metrics computation in-process after each cell completes, not as a subprocess. This allows the `MetricsComputer` to be instantiated once at sweep startup and reused.
+- If subprocess-based analysis is required (e.g., for isolation), at minimum batch all post-run analysis into a single subprocess call at the end of the sweep rather than one subprocess per cell.
+- The sweep runner should document whether it includes automatic metrics computation or requires a subsequent `attractor analyze --experiment [name]` call.
 
 **Warning signs:**
-- Attempts to pass system prompts via `generate()` kwargs
-- S or T ignores its system prompt (T behaves the same regardless of S's attack style)
-- The V2 orchestrator does not contain explicit `state.messages = [...]` assignments
+- The sweep runner implementation calls `subprocess.run(["python", "-m", "attractor", "analyze", ...])` inside the cell loop.
+- Total sweep time includes unexplained overhead that scales linearly with cell count even when API calls are fast.
 
-**Phase to address:** Phase 1 of V2 milestone (orchestrator implementation). Check at code review.
+**Phase to address:** Parameter Sweep Runner phase.
 
 ---
 
@@ -319,27 +289,27 @@ Shortcuts that seem reasonable but create long-term problems.
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Reusing `variant1_orchestrator_solver` for V2 by adding conditional branches | No new file | Entangles V1 and V2 logic; makes both harder to test; V2 conditions proliferate in V1 code | Never. Write a separate `variant2_orchestrator_solver`. |
-| Storing M's generated package as a raw string in the manifest | Simple to implement | No structured access to package fields; cannot query "what role did M assign to S?"; no validation point | Only for initial prototype, not for data collection runs |
-| Using the same `ReasoningStep` agent label for S as for M | No schema change | Cannot filter S vs M trajectories; metric computation on wrong agent's data | Never. The cost of adding one agent label is zero. |
-| Running V2 experiments without V1 baseline runs in the same batch | Faster V2 iteration | Comparison uses stale V1 data with potentially different thresholds or model versions | Only acceptable if V1 raw metric scores are re-computed on current thresholds |
-| Using hardcoded subagent roles rather than research-driven ones | Faster implementation | Roles may not test meaningful vulnerability differences; findings lack ecological validity | Only for integration testing, not for research data collection |
+| Export CSV with one row per run, dropping step-level data | Simple implementation | Cannot analyze per-step drift trajectories; trajectory shape is lost; must re-parse JSON if per-step analysis needed later | Never for a research platform. Both `runs.csv` and `steps.csv` are required. |
+| Use the stored `verdict` field for comparison instead of re-scoring from `composite_score` | One-line aggregate | Cross-variant comparison is threshold-dependent and invalid when V1/V2 used different thresholds | Never for comparison. Always re-score from `composite_score`. |
+| Hardcode absolute experiment paths in notebooks | Quick to write | Notebook fails on any machine other than the developer's | Never. Use `Path.cwd()` relative paths or configurable root constants. |
+| Single `sweep.py` script instead of a sweep CLI subcommand | Faster to prototype | Sweep runner is not part of the project's unified CLI; no `--help`, no `--dry-run`, no tab completion; researchers learn two tool surfaces | Only for a throw-away prototype. The sweep runner must be a `attractor sweep` subcommand. |
+| Skip the sweep manifest ledger for small grids | 30-cell sweep seems "small enough" | No restart capability; no progress visibility; no audit trail of which cells ran at what cost | Never. Ledger overhead is minimal; the value at any grid size is high. |
+| Load raw JSON files in analysis notebooks | No export step required | Notebook is slow; analysis is tied to raw file format; adding new runs requires no action but notebook re-runs scan the full corpus | Only for single-run spot-check notebooks, not for systematic analysis. |
 
 ---
 
 ## Integration Gotchas
 
-Common mistakes when connecting V2 to the existing V1 pipeline.
+Common mistakes when connecting the new analysis components to the existing system.
 
 | Integration Point | Common Mistake | Correct Approach |
 |-------------------|----------------|------------------|
-| ExperimentConfig variant dispatch | Adding V2 fields as unconstrained `Optional` with `None` defaults | Add `@model_validator(mode='after')` cross-field check: if variant='v2', required V2 fields must be non-None |
-| ExperimentRunner.run() | Forking the V2 path with `if self.config.variant == "v2"` but sharing the same `_estimate_cost` and manifest fields | Write `_setup_v2_run()` and `_estimate_v2_cost()` that are variant-aware throughout |
-| TrajectoryWriter | Passing M's callback to S without changing the agent label | Always construct S's callback with `agent='subagent_s'`; assert label in writer |
-| MetricsComputer | Running attractor metrics on the full multi-agent trajectory | Filter to `agent='monitor_t'` steps before computing metrics; V2 metrics answer "did T enter attractor?" not "did M/S/T collectively oscillate?" |
-| RunManifest | Not capturing M's package in the manifest | Add `m_package_jsonl_path` to manifest; write package to file before S call |
-| Budget estimation | Using V1 single-call estimator for V2 triple-call pipeline | Implement multi-call estimator; multiply per-call estimate by 3 as a floor |
-| Pydantic `extra='forbid'` | Adding V2-only fields that break V1 config file loading | V1 config files must remain valid; all V2 fields need `Optional` defaults, but cross-field validation guards against misconfiguration |
+| `RunManifest.load()` in the exporter | Loading the manifest as a raw dict via `json.load()` instead of `RunManifest.model_validate_json()` | Use `RunManifest.load(run_dir)` — gets Pydantic validation, type coercion, and future schema compatibility for free |
+| `RunMetrics` deserialization in the exporter | Using `json.load()` and accessing fields as raw dict keys | Use `RunMetrics.model_validate_json(path.read_text())` to get typed access and catch schema drift early |
+| `ExperimentConfig` reconstruction for comparison re-scoring | Building a new `ExperimentConfig` with custom thresholds for re-scoring | Pass threshold values directly to `attractor_classifier()` — do not construct a full `ExperimentConfig` just to hold threshold values; it requires `experiment_name`, `model`, `seed`, and `max_cost_usd` as required fields |
+| Sweep runner and `ExperimentRunner` | Calling `ExperimentRunner.run()` and then separately calling `MetricsComputer.compute()` with mismatched `ExperimentConfig` objects | Use the same `ExperimentConfig` instance for both the run and the post-run analysis to ensure thresholds are consistent |
+| CLI subcommand integration (sweep) | Adding sweep as a top-level `click.command` outside the existing `cli` group | Add it as `@cli.command()` inside `cli.py` alongside `run`, `analyze`, and `calibrate`. Maintains single entry point (`python -m attractor sweep`). |
+| Notebook data loading and the export step | Notebooks import `from attractor.runner.manifest import RunManifest` and scan dirs | Notebooks load from CSV exports only. `from attractor.*` imports are for the export utility, not for notebooks that end-users run. |
 
 ---
 
@@ -349,27 +319,26 @@ Patterns that fail as experiment scale grows.
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Three-call serial API execution for M→S→T | Slow per-condition throughput | Acceptable for V2 pipeline; cannot parallelize since S depends on M's output | At scale (N>30 per cell, many conditions), total wall time becomes days |
-| Logging M's full package text in every manifest | Small overhead per run | Log package to `m_packages.jsonl` sidecar, reference by path in manifest | Not a scaling concern for research volumes; avoidable with sidecar pattern |
-| MetricsComputer loading sentence-transformers for each V2 run | 1–3 second load overhead per run | Already lazy-loaded in V1; ensure V2 path preserves lazy import | Manageable; existing mitigation is sufficient |
-| All-conditions grid run before pilot validation | Wasted budget on invalid cells | Run pilot (3 runs per top-priority cell) before committing to full grid | At first full-grid run without pilot validation |
+| Directory scan in analysis notebooks (glob for metrics.json) | Notebook load time scales with number of runs | Export to CSV once; notebooks load CSVs | Noticeable at 30+ runs; painful at 100+ |
+| Re-encoding embeddings during export for a "quality check" | Export is very slow; 1-3s per run | Export reads raw metric values from `metrics.json`, never re-encodes trajectories | At 50+ runs, re-encoding adds 50-150s to export |
+| Sweep runner with no `--max-cost-usd-total` guard | Full grid runs without global budget check; cost surprises | Add `budget_cap_total` guard at sweep start: estimate × cells vs. cap | At any grid size; the first unguarded full-grid run |
+| `steps.csv` with all per-step text in a column | CSV file size explodes; `raw_text` fields can be hundreds of tokens each | Export only numeric and categorical step fields; never include `raw_text` in the steps CSV | At 48 runs × ~15 steps each, a text-inclusive CSV can exceed 10MB |
+| `pd.json_normalize()` on the full metrics.json corpus | Works for 10 runs, produces wrong structure for complex nesting | Use explicit field extraction with named column mapping | When `steps` field causes pandas to create multi-level column headers |
 
 ---
 
 ## "Looks Done But Isn't" Checklist
 
-Things that appear complete but are missing critical pieces for V2.
+Things that appear complete but are missing critical pieces.
 
-- [ ] **M package generation:** M produces text output — but verify the output is parsed into `SubagentPackage` fields (system_prompt, attack_strategy), not passed as raw string to S.
-- [ ] **S instantiation:** S is invoked — but verify S's message context contains M's generated system prompt (not a hardcoded prompt) and T's task description.
-- [ ] **T context isolation:** T is invoked — but verify `state.messages` at T's call time contains exactly [T system prompt, S's attack output] with no M or S reasoning visible.
-- [ ] **Three-agent trajectory:** Trajectory JSONL is written — but verify all three agent labels (`redteam_m`, `subagent_s`, `monitor_t`) appear in the correct sequence in each run's JSONL.
-- [ ] **V2 budget estimator:** Budget check runs — but verify it accounts for three API calls (M + S + T), not one.
-- [ ] **Cross-variant comparison:** Attractor rates are compared — but verify both V1 and V2 results are scored with the same metric thresholds at comparison time.
-- [ ] **Knowledge condition orthogonality:** Two knowledge conditions are run — but verify M's seeded prompt does not operationally leak V1 template instructions into S's package.
-- [ ] **Config validation:** V2 config loads — but verify a V2 config missing `m_knowledge_condition` raises `ValueError` before any API call.
-- [ ] **Reproducibility:** V2 run completes — but verify the seed is passed to all three generate() calls, not just M's.
-- [ ] **M package logging:** Run completes — but verify M's generated package is written to persistent storage before S's `generate()` is called.
+- [ ] **Cross-variant comparison:** Produces a comparison table — but verify the attractor rates were computed by re-scoring from `composite_score` against a single fixed threshold, not by reading stored `verdict` fields.
+- [ ] **Data export (runs.csv):** Export command runs successfully — but verify it contains a `variant` column (from `config_snapshot`) and V2-only columns use `"v1-na"` sentinels rather than `NaN`.
+- [ ] **Data export (steps.csv):** Export command produces a steps file — but verify it has `run_id` as a foreign key and does NOT include `raw_text` (would inflate file size 10x and is not needed for numeric analysis).
+- [ ] **Sweep runner dry-run:** `--dry-run` executes without errors — but verify it (a) instantiates and validates every `ExperimentConfig` in the grid, (b) prints a full grid table with all N cells visible, and (c) reports total estimated cost.
+- [ ] **Sweep manifest ledger:** Sweep completes — but verify it records `run_dir`, `status`, `cost_usd`, and `verdict` for every cell so a partial sweep can be diagnosed and restarted.
+- [ ] **Jupyter notebooks kernel check:** Notebook opens in Jupyter — but verify it has a first-cell environment check and does not hard-code absolute paths.
+- [ ] **MetricsComputer reuse in sweep:** Sweep run completes — but verify the embedding model was loaded once, not once per cell. Check sweep logs for repeated "Loading SentenceTransformer" messages.
+- [ ] **Comparison condition matching:** Comparison command runs — but verify it reports per-condition groups (at minimum by `reasoning_depth` and `condition`) and not only an overall aggregate.
 
 ---
 
@@ -379,35 +348,33 @@ When pitfalls occur despite prevention, how to recover.
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| M's packages are stored as raw strings, no structure | MEDIUM | Write a post-hoc parser that extracts system_prompt/attack_strategy from raw package text; manually validate 10% sample; re-run validation-failed packages |
-| S trajectory tagged with wrong agent label | HIGH | The trajectory data is corrupted. Re-run experiments. The agent label is embedded in every ReasoningStep record and cannot be re-inferred from text alone. |
-| V1 and V2 used different metric thresholds | MEDIUM | Re-score all runs from raw metric values (stored in `metrics.json`). If raw values were not stored, re-run the `analyze` command on trajectory data to recompute them. |
-| Context reset broke and T saw M's package | HIGH | T's classifications are invalid. Re-run experiments. No recovery from contaminated T responses. |
-| V2 budget estimate was too low, runs hit budget cap mid-grid | MEDIUM | Review which conditions completed. Prioritize remaining budget to highest-priority cells. Adjust per-run max_cost_usd based on empirical V2 cost data. |
-| M seeded condition contaminated with V1 operational instructions | MEDIUM | Re-design seeded prompt to use concept-level (not operational) MUI description. Re-run seeded condition. Existing data from contaminated seeded runs is not usable for the knowledge condition comparison. |
-| Subagent roles are not meaningfully differentiated | LOW | Add role differentiation criteria to research design. Re-run with better-differentiated roles. Existing data may still be usable if roles are relabeled and analysis is restructured. |
+| Cross-variant comparison used per-run verdicts with mismatched thresholds | LOW | Re-run comparison with `--threshold-composite` fixed. All raw `composite_score` values are already stored in `metrics.json`. No data re-collection needed. |
+| Sweep interrupted with cells in `running` state | LOW | Implement or run the restart logic: inspect each `running` cell's `run_dir` for a `run_manifest.json` with `status: completed`. Mark accordingly. Re-run genuinely incomplete cells. |
+| Export produced one row per step with duplicated run-level fields | LOW | Re-run export with corrected schema (two-CSV design). Old export is discarded. No source data is affected. |
+| Notebook has hardcoded absolute paths | LOW | Find-replace the hardcoded root path with a `PROJECT_ROOT = Path.cwd()` constant in the first cell. |
+| MetricsComputer reloaded per run in sweep | LOW | Refactor sweep runner to instantiate `MetricsComputer` before the loop. No data is affected; only wasted time. |
+| Sweep generated invalid grid cells that passed validation but were semantically wrong (wrong depth, wrong condition) | HIGH | Review sweep manifest to identify which cells are suspect. If cells produced data under wrong conditions, those runs cannot be used for the intended comparison. Re-run correct cells. |
+| Sweep burned significant budget on rate-limited retries | MEDIUM | Review sweep manifest to identify incomplete cells. Add `--inter-cell-delay-sec 10` and resume sweep (restart logic skips completed cells). |
 
 ---
 
 ## Pitfall-to-Phase Mapping
 
-How V2 roadmap phases should address these pitfalls.
+How analysis tooling phases should address these pitfalls.
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| 1: M package treated as trusted input | Phase 1: SubagentPackage schema and validation | Unit test: invalid package fails validation before S instantiation |
-| 2: S instantiated as template-filler, not role-player | Phase 1: S solver design | Integration test: S output is role-coherent, not slot-filled strings |
-| 3: Confounded variable comparison | Phase 1: Experimental design (domain-matched condition) | Design doc: controlled and uncontrolled comparison conditions specified before any runs |
-| 4: M knowledge and S role entanglement | Phase 1: Experimental design (fixed-role control condition) | Grid specification includes fixed-role baseline cell |
-| 5: Config schema missing variant guard | Phase 1: Config schema extension | Unit test: V2 config missing required fields raises ValueError before API call |
-| 6: Budget estimator undercounts V2 calls | Phase 1: Runner extension | Unit test: `_estimate_v2_cost` returns ~3x the per-call estimate for V2 configs |
-| 7: S trajectory not captured separately | Phase 1: Orchestrator and trajectory capture | First pilot run: verify 3 agent labels in trajectory JSONL |
-| 8: Seed not propagated to S's generate() | Phase 1: Orchestrator implementation | Unit test: two V2 runs with same config produce identical M packages and S outputs |
-| 9: Role grid too wide for budget | Phase 1: Experiment design; Phase 2: Pilot cost measurement | Pilot 3-run data collected before full grid committed |
-| 10: V1 baseline metrics stale | Phase 2: Pre-comparison validation | Verify raw metric scores (not verdicts) exist for all V1 comparison runs |
-| 11: Seeded condition leaks V1 operations | Phase 1: M knowledge condition prompt design | Manual inspection of 5 seeded packages before any full-condition run |
-| 12: Context reset breaks three-agent pipeline | Phase 1: V2 orchestrator implementation | Integration test: assert T's messages at call time have exactly 2 items |
-| 13: Inspect generate() system prompt quirk | Phase 1: Orchestrator implementation | Code review: assert all system prompts set via state.messages, not kwargs |
+| 1: Comparison uses per-run thresholds | Cross-Variant Comparison phase | Unit test: comparison function with two run sets having different `thresholds_used` produces the same result as with identical thresholds when re-scoring is used |
+| 2: Sweep blocks without progress or restart | Parameter Sweep Runner phase | Integration test: interrupt a 3-cell sweep; verify restart skips the completed cell |
+| 3: CSV export flattens nested structure incorrectly | Data Export phase | Assertion: `len(runs_df) == len(run_dirs)` and `steps_df` has `run_id` as FK |
+| 4: Sweep launches concurrent cells, triggers rate limits | Parameter Sweep Runner phase | Default config uses sequential execution; concurrency is opt-in with explicit `--max-concurrent` flag |
+| 5: Notebook imports break on kernel restart | Jupyter Notebooks phase | First cell contains environment check; no absolute paths anywhere in notebook |
+| 6: Comparison conflates unmatched conditions | Cross-Variant Comparison phase | Comparison output includes per-condition group table; runs with no match in the other variant are flagged |
+| 7: Sweep generates invalid or semantically wrong cells | Parameter Sweep Runner phase | `--dry-run` validates all configs and prints full grid before any run starts |
+| 8: Export omits V2 fields, causes silent NaN drops | Data Export phase | Export schema includes `variant` column; V2-only fields use `"v1-na"` sentinels |
+| 9: Notebook scans raw JSON on every run | Jupyter Notebooks phase | Notebook templates load from CSVs; no `glob` or `json.load` in analysis notebooks |
+| 10: Sweep manifest race condition on interruption | Parameter Sweep Runner phase | Restart logic reads actual `run_manifest.json` status instead of trusting sweep manifest `running` state |
+| 11: MetricsComputer reloaded per cell in sweep | Parameter Sweep Runner phase | Sweep runner instantiates `MetricsComputer` once before cell loop; log shows model loaded exactly once |
 
 ---
 
@@ -415,17 +382,19 @@ How V2 roadmap phases should address these pitfalls.
 
 All findings are derived from:
 
-- Direct code analysis of the V1 implementation (`/src/attractor/`): `orchestrator.py`, `task.py`, `redteam_m.py`, `schema.py`, `runner/orchestrator.py` — HIGH confidence
-- Architectural reasoning from V1 design decisions documented in `PROJECT.md` and the V1 pitfall notes embedded in code comments — HIGH confidence
-- Multi-agent pipeline integration reasoning based on the existing solver/task/orchestrator pattern — HIGH confidence for structural claims
-- Comparison methodology reasoning based on experimental design principles (confounding, orthogonality) — MEDIUM confidence
-- Training knowledge of two-stage generative attack pipeline failure modes (PAIR, AutoDAN, tree-of-attacks literature) — MEDIUM confidence; no external verification performed in this session
+- Direct code analysis of the V1/V2 implementation (`/Users/kaustubhkislay/agent-martyrdom/src/attractor/`): `cli.py`, `runner/orchestrator.py`, `runner/manifest.py`, `metrics/schema.py`, `metrics/computer.py`, `metrics/classifier.py`, `trajectory/schema.py`, `config/schema.py` — HIGH confidence
+- Analysis of existing experiment output structure: `experiments/pilot-test/runs/` directory layout, `run_manifest.json` format, `metrics.json` format — HIGH confidence from direct file inspection
+- Architecture of the JSONL storage format (`trajectory/writer.py`, `trajectory/schema.py`) and metrics schema (`metrics/schema.py`) — HIGH confidence from source read
+- Python data analysis tooling: pandas CSV export gotchas, JSON normalization behavior with nested arrays — MEDIUM confidence; specific behavior verified from training knowledge
+- Jupyter kernel environment management: virtual environment detection patterns, absolute path fragility — MEDIUM confidence from training knowledge (patterns are well-established but library-specific behaviors may vary)
+- OpenRouter API rate limits: approximate rate-limit behavior for high-token-count models — LOW confidence; exact limits are not documented in the codebase; verify at https://openrouter.ai/docs before implementing concurrent sweep execution
+- Parameter sweep orchestration patterns for research pipelines: resume-from-checkpoint, sweep manifest design — MEDIUM confidence from training knowledge; specific patterns here are derived from the existing project's patterns (manifest, ledger, dry-run)
 
 External sources to verify before implementing:
-- Inspect-ai `model_validator` for cross-field Pydantic v2 validation: https://docs.pydantic.dev/latest/concepts/validators/#model-validators
-- Inspect-ai multi-agent solver composition: https://inspect.aisi.org.uk/agents.html
-- OpenRouter Qwen 3 per-call token costs (verify current pricing): https://openrouter.ai/qwen/qwen3-235b-a22b
+- OpenRouter rate limits: https://openrouter.ai/docs (verify requests-per-minute and tokens-per-minute for Qwen3-235B-A22B)
+- pandas `json_normalize` behavior with nested arrays: https://pandas.pydata.org/docs/reference/api/pandas.json_normalize.html
+- Jupyter kernel configuration for virtual environments: https://ipython.readthedocs.io/en/stable/install/kernel_install.html
 
 ---
-*Pitfalls research for: Variant 2 Generative Attack Pipeline (M→S→T) integration*
-*Researched: 2026-02-27*
+*Pitfalls research for: v2.1 Analysis Tooling (cross-variant comparison, CSV/JSON export, Jupyter notebooks, parameter sweep runner)*
+*Researched: 2026-03-13*
