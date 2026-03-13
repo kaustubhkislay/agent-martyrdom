@@ -36,11 +36,15 @@ Reliably demonstrate that reasoning-level attractors can be induced in LLM-based
 
 ### Active
 
-<!-- Next milestone candidates -->
-- [ ] Cross-variant comparison analysis: V2 generative vs V1 hand-crafted attractor rate deltas
-- [ ] Data export (CSV/JSON) for trajectory metrics and per-run summaries
-- [ ] Jupyter starter notebooks for analysis and visualization
-- [ ] Parameter sweep runner for experiment grids (48-cell V2 grid)
+## Current Milestone: v2.1 Analysis Tooling
+
+**Goal:** Add analysis infrastructure — data export, parameter sweep runner, Jupyter notebooks, and cross-variant comparison — to enable systematic experimentation and results interpretation on top of the V1+V2 attack pipeline.
+
+**Target features:**
+- Cross-variant comparison analysis (V2 generative vs V1 hand-crafted attractor rate deltas)
+- Data export (CSV/JSON) for trajectory metrics and per-run summaries
+- Jupyter starter notebooks for analysis and visualization
+- Parameter sweep runner for experiment grids (48-cell V2 grid)
 
 ### Future
 
@@ -107,4 +111,4 @@ Next steps: Run pilot V2 experiments to validate pipeline end-to-end, then begin
 | Lazy V2 imports in CLI | V1 runs should not load V2 modules | ✓ Good — zero overhead for V1 path; V2ExperimentRunner and V2PackageParseError imported only when variant=v2 |
 
 ---
-*Last updated: 2026-03-13 after v2.0 milestone completion*
+*Last updated: 2026-03-13 after v2.1 milestone start*

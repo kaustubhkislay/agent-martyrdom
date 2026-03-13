@@ -5,16 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Planning next milestone
+**Current focus:** Milestone v2.1 Analysis Tooling
 
 ## Current Position
 
-Phase: — (between milestones)
+Phase: Not started (defining requirements)
 Plan: —
-Status: Milestone v2.0 complete
-Last activity: 2026-03-13 — v2.0 Variant 2 Generative Attack Pipeline shipped
-
-Progress: [██████████] 100% (v2.0) — all requirements satisfied, all phases verified
+Status: Defining requirements
+Last activity: 2026-03-13 — Milestone v2.1 started
 
 ## Performance Metrics
 
@@ -53,10 +51,10 @@ None.
 
 ### Blockers/Concerns
 
-None — milestone complete.
+None.
 
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Completed v2.0 milestone — archived to milestones/
+Stopped at: Starting milestone v2.1 Analysis Tooling
 Resume file: None
