@@ -26,7 +26,7 @@ Full details: [milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
 - [x] **Phase 5: Schema, Data Model, and Experimental Design** — PromptPackage schema, M generation prompts, ExperimentConfig V2 extension, and locked experimental design decisions (completed 2026-02-27)
 - [x] **Phase 6: V2ExperimentRunner and End-to-End Pipeline** — Two-stage orchestration (M generates, S attacks T), V2 dispatch, cost estimation, seed propagation, and reference configs (completed 2026-03-07)
 
-- [ ] **Phase 7: V2 Pipeline Bug Fixes** — Fix Stage 1 error recovery NameError, metrics display field mapping, and verdict color-coding string mismatch
+- [x] **Phase 7: V2 Pipeline Bug Fixes** — Fix Stage 1 error recovery NameError, metrics display field mapping, and verdict color-coding string mismatch (completed 2026-03-13)
 
 ## Phase Details
 
@@ -87,4 +87,4 @@ Plans:
 | 4. Integration & Tech Debt Cleanup | v1.0 | 1/1 | Complete | 2026-02-27 |
 | 5. Schema, Data Model, and Experimental Design | 2/2 | Complete    | 2026-02-27 | - |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | Complete    | 2026-03-07 | - |
-| 7. V2 Pipeline Bug Fixes | v2.0 | 0/1 | Pending | - |
+| 7. V2 Pipeline Bug Fixes | 1/1 | Complete   | 2026-03-13 | - |

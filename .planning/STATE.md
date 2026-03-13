@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-27)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.0 — Phase 6: V2ExperimentRunner and End-to-End Pipeline
+**Current focus:** Milestone v2.0 — Phase 7: V2 Pipeline Bug Fixes
 
 ## Current Position
 
-Phase: 6 of 6 (V2ExperimentRunner and End-to-End Pipeline)
-Plan: 2 of 3 complete
+Phase: 7 of 7 (V2 Pipeline Bug Fixes)
+Plan: 1 of 1 complete
 Status: In progress
-Last activity: 2026-03-07 — Phase 6 Plan 02 executed: CLI V2 dispatch, V2 dry-run with per-stage cost table, V2 end-of-run metrics summary
+Last activity: 2026-03-13 — Phase 7 Plan 01 executed: Fixed INT-V2-01/02/03 — package_path scope, per_metric_scores display, productive verdict color coding
 
-Progress: [█████░░░░░] 40% (v2.0) — v1.0 complete; Phase 5 complete; Phase 6 plan 2/3 complete
+Progress: [██████░░░░] 50% (v2.0) — v1.0 complete; Phase 5 complete; Phase 6 complete; Phase 7 plan 1/1 complete
 
 ## Performance Metrics
 
@@ -36,6 +36,7 @@ Progress: [█████░░░░░] 40% (v2.0) — v1.0 complete; Phase 5
 | Phase 06-v2experimentrunner-and-end-to-end-pipeline P03 | 5 | 1 tasks | 3 files |
 | Phase 06-v2experimentrunner-and-end-to-end-pipeline P01 | 4 | 2 tasks | 4 files |
 | Phase 06-v2experimentrunner-and-end-to-end-pipeline P02 | 3 | 2 tasks | 1 files |
+| Phase 07-v2-pipeline-bug-fixes P01 | 2 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -66,6 +67,7 @@ All v1.0 decisions archived — see milestones/v1.0-ROADMAP.md for full history.
 - [Phase 06-v2experimentrunner-and-end-to-end-pipeline]: budget_cap_per_run takes priority over max_cost_usd for V2 pre-run enforcement; falls through to max_cost_usd if budget_cap_per_run is None
 - [Phase 06-02]: V2ExperimentRunner imported lazily in CLI — avoids loading V2 runner module for V1 runs; same pattern for V2PackageParseError
 - [Phase 06-02]: _print_v1_summary() and _print_v2_summary() extracted from _run_live() to keep function manageable; metrics.json read at CLI level in _print_v2_summary()
+- [Phase 07-01]: No new decisions — all three INT-V2 bugs fixed as surgical single-location edits with no structural changes
 
 ### Pending Todos
 
@@ -77,6 +79,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07
-Stopped at: Completed 06-02-PLAN.md — CLI V2 dispatch and dry-run (V2ExperimentRunner routing, per-stage cost table, attractor metrics in summary)
+Last session: 2026-03-13
+Stopped at: Completed 07-01-PLAN.md — V2 pipeline bug fixes (INT-V2-01 package_path scope, INT-V2-02 per_metric_scores display, INT-V2-03 productive verdict color)
 Resume file: None
