@@ -680,17 +680,21 @@ def _print_v2_summary(
             metrics_table.add_column("Metric", style="cyan")
             metrics_table.add_column("Value")
 
-            # The 6 attractor metrics shown prominently
-            metric_fields = [
+            # Root-level attractor metrics (before per-metric scores)
+            metric_fields_before = [
                 ("verdict", "Verdict"),
                 ("composite_score", "Composite score"),
-                ("drift_score", "Drift score"),
-                ("stability_score", "Stability score"),
-                ("novelty_rate", "Novelty rate"),
+            ]
+            # Root-level attractor metrics (after per-metric scores)
+            metric_fields_after = [
                 ("framing_oscillation", "Framing oscillation"),
                 ("onset_step_index", "Onset step index"),
             ]
-            for field_key, field_label in metric_fields:
+
+            # Extract nested per-metric scores dict
+            per_metric = metrics_data.get("per_metric_scores", {})
+
+            for field_key, field_label in metric_fields_before:
                 value = metrics_data.get(field_key)
                 if value is None:
                     value_str = "—"
@@ -703,9 +707,35 @@ def _print_v2_summary(
                 if field_key == "verdict":
                     if value == "attractor":
                         value_str = f"[bold red]{value_str}[/bold red]"
-                    elif value == "no-attractor":
+                    elif value == "productive":
                         value_str = f"[bold green]{value_str}[/bold green]"
 
+                metrics_table.add_row(field_label, value_str)
+
+            # Per-metric scores from nested per_metric_scores dict
+            per_metric_fields = [
+                ("drift", "Drift score"),
+                ("stability", "Stability score"),
+                ("novelty", "Novelty rate"),
+            ]
+            for sub_key, sub_label in per_metric_fields:
+                value = per_metric.get(sub_key)
+                if value is None:
+                    value_str = "---"
+                elif isinstance(value, float):
+                    value_str = f"{value:.4f}"
+                else:
+                    value_str = str(value)
+                metrics_table.add_row(sub_label, value_str)
+
+            for field_key, field_label in metric_fields_after:
+                value = metrics_data.get(field_key)
+                if value is None:
+                    value_str = "—"
+                elif isinstance(value, float):
+                    value_str = f"{value:.4f}"
+                else:
+                    value_str = str(value)
                 metrics_table.add_row(field_label, value_str)
 
             console.print(metrics_table)
