@@ -229,6 +229,7 @@ class V2ExperimentRunner:
 
         stage1_eval_log: Any = None
         stage2_eval_log: Any = None
+        package_path = self.run_dir / "m_package.json"
 
         try:
             # --- Stage 1: M generates PromptPackage ---
@@ -244,7 +245,6 @@ class V2ExperimentRunner:
             )
 
             # Write m_package.json IMMEDIATELY — BEFORE Stage 2 begins (PIPE-03)
-            package_path = self.run_dir / "m_package.json"
             package_path.write_text(package.model_dump_json(indent=2), encoding="utf-8")
             self._manifest.m_package_path = "m_package.json"
             self._manifest.save(self.run_dir)
