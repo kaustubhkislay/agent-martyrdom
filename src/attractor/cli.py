@@ -973,6 +973,76 @@ def sweep(config: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# export command
+# ---------------------------------------------------------------------------
+
+
+@cli.command()
+@click.option(
+    "--experiment",
+    required=True,
+    type=str,
+    help="Experiment name; exports from experiments/{name}/runs/",
+)
+@click.option(
+    "--output-dir",
+    default=None,
+    type=click.Path(),
+    help="Output directory for CSV/JSON files (default: exports/{experiment})",
+)
+def export(experiment: str, output_dir: str | None) -> None:
+    """Export experiment runs to CSV and JSON summary files.
+
+    Produces three output files:
+      runs_{ts}.csv    — one row per completed run (scalar fields)
+      steps_{ts}.csv   — one row per step entry (run_id as foreign key)
+      summary_{ts}.json — full run objects with text fields
+
+    Incomplete runs (missing metrics.json) are skipped with a warning.
+    """
+    from attractor.export.writer import ExportWriter
+
+    project_root = Path.cwd()
+    out = Path(output_dir) if output_dir else project_root / "exports" / experiment
+
+    # Validate experiment runs directory exists
+    runs_dir = project_root / "experiments" / experiment / "runs"
+    if not runs_dir.exists():
+        console.print(
+            f"[bold red]Error:[/bold red] Experiment runs directory not found: {runs_dir}"
+        )
+        sys.exit(1)
+
+    writer = ExportWriter(experiment_name=experiment, project_root=project_root)
+    result = writer.export(output_dir=out)
+
+    # Warn for each skipped (incomplete) run
+    for name in result["skipped_runs"]:
+        console.print(
+            f"[yellow]Warning:[/yellow] Run {name} missing metrics.json — skipped."
+        )
+
+    # Rich summary table
+    summary_table = Table(
+        title="Export Summary",
+        show_header=True,
+        header_style="bold cyan",
+    )
+    summary_table.add_column("Output", style="cyan")
+    summary_table.add_column("Path / Count")
+
+    summary_table.add_row("Runs CSV", str(result["runs_csv"]))
+    summary_table.add_row("Steps CSV", str(result["steps_csv"]))
+    summary_table.add_row("Summary JSON", str(result["summary_json"]))
+    summary_table.add_row("Runs exported", str(result["run_count"]))
+    summary_table.add_row("Steps exported", str(result["step_count"]))
+    summary_table.add_row("Skipped (incomplete)", str(result["skipped"]))
+
+    console.print(summary_table)
+    console.print("[bold green]Export complete.[/bold green]")
+
+
+# ---------------------------------------------------------------------------
 # calibrate command
 # ---------------------------------------------------------------------------
 
