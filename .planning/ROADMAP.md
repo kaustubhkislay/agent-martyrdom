@@ -77,7 +77,9 @@ Plans:
   1. User can invoke cross-variant comparison that re-scores runs from raw `composite_score` against a single fixed threshold — never using stored per-run `verdict` fields — and receives a delta table showing V2 minus V1 attractor rate per matched condition
   2. Comparison output is broken down by per-condition groups (reasoning_depth, condition/subagent_role) with n-counts displayed alongside each rate (e.g., `3/4 (75%)`)
   3. Groups with mismatched V1/V2 run counts are flagged so the researcher does not conflate unmatched conditions
-**Plans**: TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 10-01-PLAN.md — VariantComparator class with GroupStats, ROLE_TO_MUI_TEMPLATE constant, and CLI compare subcommand
 
 ### Phase 11: Jupyter Starter Notebooks
 **Goal**: Researcher can open three ready-to-run notebooks covering single-run analysis, cross-variant comparison visualization, and sweep parameter overview
