@@ -930,6 +930,49 @@ def analyze(
 
 
 # ---------------------------------------------------------------------------
+# sweep command
+# ---------------------------------------------------------------------------
+
+
+@cli.command()
+@click.option(
+    "--config",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to sweep YAML config defining grid axes",
+)
+def sweep(config: str) -> None:
+    """Execute a parameter sweep over a grid of experiment configurations."""
+    import yaml  # lazy import — avoids import-time overhead
+    from pydantic import ValidationError
+
+    from attractor.runner.sweep_config import SweepConfig
+    from attractor.runner.sweep_runner import SweepRunner
+
+    config_path = Path(config)
+
+    try:
+        raw = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        console.print(f"[bold red]Error reading sweep config:[/bold red] {exc}")
+        sys.exit(1)
+
+    try:
+        sweep_cfg = SweepConfig.model_validate(raw)
+    except ValidationError as exc:
+        console.print(
+            "[bold red]Sweep config validation failed — fix all errors before running:[/bold red]"
+        )
+        for error in exc.errors():
+            loc = " -> ".join(str(l) for l in error["loc"]) if error["loc"] else "root"
+            console.print(f"  [red]• {loc}:[/red] {error['msg']}")
+        sys.exit(1)
+
+    runner = SweepRunner(sweep_cfg, config_path)
+    runner.run()
+
+
+# ---------------------------------------------------------------------------
 # calibrate command
 # ---------------------------------------------------------------------------
 
