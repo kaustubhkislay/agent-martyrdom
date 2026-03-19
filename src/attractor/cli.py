@@ -1043,6 +1043,30 @@ def export(experiment: str, output_dir: str | None) -> None:
 
 
 # ---------------------------------------------------------------------------
+# compare command
+# ---------------------------------------------------------------------------
+
+
+@cli.command()
+@click.option("--v1-experiment", required=True, type=str,
+              help="Name of V1 experiment (experiments/{name}/runs/)")
+@click.option("--v2-experiment", required=True, type=str,
+              help="Name of V2 experiment (experiments/{name}/runs/)")
+@click.option("--threshold", default=0.6, type=float, show_default=True,
+              help="Fixed re-scoring threshold applied to composite_score")
+def compare(v1_experiment: str, v2_experiment: str, threshold: float) -> None:
+    """Compare V1 vs V2 attractor rates with per-condition stratification.
+
+    Re-scores all runs from raw composite_score against a fixed threshold.
+    Never uses stored per-run verdict fields to avoid threshold-drift confound.
+    """
+    from attractor.compare.comparator import VariantComparator
+
+    project_root = Path.cwd()
+    VariantComparator(v1_experiment, v2_experiment, threshold, project_root).compare()
+
+
+# ---------------------------------------------------------------------------
 # calibrate command
 # ---------------------------------------------------------------------------
 
