@@ -35,7 +35,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 
 **Milestone Goal:** Add analysis infrastructure — parameter sweep runner, data export, cross-variant comparison, and Jupyter notebooks — to enable systematic experimentation and results interpretation on top of the V1+V2 attack pipeline.
 
-- [ ] **Phase 8: Parameter Sweep Runner** — Sequential grid executor that runs the 48-cell V2 experiment grid with checkpoint-resumable sweep manifest
+- [x] **Phase 8: Parameter Sweep Runner** — Sequential grid executor that runs the 48-cell V2 experiment grid with checkpoint-resumable sweep manifest (completed 2026-03-19)
 - [ ] **Phase 9: Data Export** — CSV and JSON export of trajectory metrics and run summaries to a stable schema consumed by downstream analysis
 - [ ] **Phase 10: Cross-Variant Comparison** — Re-scoring comparator that answers whether V2 generative attacks differ from V1 hand-crafted MUI baseline, with per-condition breakdown
 - [ ] **Phase 11: Jupyter Starter Notebooks** — Three ready-to-run notebooks for single-run analysis, cross-variant comparison visualization, and sweep grid overview
@@ -51,7 +51,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
   2. When a sweep is interrupted and restarted, already-completed cells are skipped and execution resumes from the next pending cell
   3. Before execution begins, every grid cell is instantiated as a valid `ExperimentConfig` and the full grid table is printed; invalid cells fail loudly before any API call
   4. A `sweep_manifest.json` ledger is written to the experiment directory recording cell status, run_dir, cost, and timestamps for each cell
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 08-01-PLAN.md — SweepConfig and SweepManifest Pydantic models with grid expansion
 - [ ] 08-02-PLAN.md — SweepRunner orchestrator and CLI sweep command
@@ -99,7 +99,7 @@ Plans:
 | 5. Schema, Data Model, and Experimental Design | v2.0 | 2/2 | Complete | 2026-02-27 |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 3/3 | Complete | 2026-03-07 |
 | 7. V2 Pipeline Bug Fixes | v2.0 | 1/1 | Complete | 2026-03-13 |
-| 8. Parameter Sweep Runner | v2.1 | 0/2 | In progress | - |
+| 8. Parameter Sweep Runner | 2/2 | Complete   | 2026-03-19 | - |
 | 9. Data Export | v2.1 | 0/? | Not started | - |
 | 10. Cross-Variant Comparison | v2.1 | 0/? | Not started | - |
 | 11. Jupyter Starter Notebooks | v2.1 | 0/? | Not started | - |

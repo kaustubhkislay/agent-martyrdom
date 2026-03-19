@@ -20,9 +20,9 @@ Requirements for v2.1 Analysis Tooling milestone. Each maps to roadmap phases.
 
 ### Parameter Sweep
 
-- [ ] **SWEEP-01**: User can define a sweep YAML config with grid axes and run Cartesian grid experiments sequentially
-- [ ] **SWEEP-02**: Sweep runner maintains a manifest ledger so interrupted sweeps can resume from checkpoint
-- [ ] **SWEEP-03**: User can run `attractor sweep --config grid.yaml` CLI subcommand to execute sweeps
+- [x] **SWEEP-01**: User can define a sweep YAML config with grid axes and run Cartesian grid experiments sequentially
+- [x] **SWEEP-02**: Sweep runner maintains a manifest ledger so interrupted sweeps can resume from checkpoint
+- [x] **SWEEP-03**: User can run `attractor sweep --config grid.yaml` CLI subcommand to execute sweeps
 
 ### Jupyter Notebooks
 
@@ -67,9 +67,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXPORT-03 | Phase 9 | Pending |
 | COMP-01 | Phase 10 | Pending |
 | COMP-02 | Phase 10 | Pending |
-| SWEEP-01 | Phase 8 | Pending |
-| SWEEP-02 | Phase 8 | Pending |
-| SWEEP-03 | Phase 8 | Pending |
+| SWEEP-01 | Phase 8 | Complete |
+| SWEEP-02 | Phase 8 | Complete |
+| SWEEP-03 | Phase 8 | Complete |
 | NTBK-01 | Phase 11 | Pending |
 | NTBK-02 | Phase 11 | Pending |
 | NTBK-03 | Phase 11 | Pending |

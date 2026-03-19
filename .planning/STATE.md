@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.1 Analysis Tooling — Phase 8 (Parameter Sweep Runner)
+**Current focus:** Milestone v2.1 Analysis Tooling — Phase 8 complete, advancing to Phase 9
 
 ## Current Position
 
-Phase: 8 of 11 (Parameter Sweep Runner)
-Plan: 1 of 2 complete in current phase
-Status: In Progress
-Last activity: 2026-03-19 — 08-01-PLAN.md complete (sweep_config.py + sweep_manifest.py)
+Phase: 8 of 11 (Parameter Sweep Runner) — COMPLETE
+Plan: 2 of 2 complete in current phase
+Status: Phase 8 Complete
+Last activity: 2026-03-19 — 08-02-PLAN.md complete (SweepRunner orchestrator + CLI sweep command)
 
-Progress: [░░░░░░░░░░] 0% (v2.1 — 0/4 phases complete; Phase 8: 1/2 plans done)
+Progress: [██░░░░░░░░] 25% (v2.1 — 1/4 phases complete; Phase 8: 2/2 plans done)
 
 ## Performance Metrics
 
@@ -39,6 +39,7 @@ Progress: [░░░░░░░░░░] 0% (v2.1 — 0/4 phases complete; Pha
 | 06-v2experimentrunner | 3 | ~12 min | ~4 min |
 | 07-v2-pipeline-bug-fixes | 1 | ~2 min | ~2 min |
 | 08-parameter-sweep-runner (P01) | 1 | 2 min | 2.0 min |
+| 08-parameter-sweep-runner (P02) | 1 | 3 min | 3.0 min |
 
 ## Accumulated Context
 
@@ -56,6 +57,8 @@ Recent decisions affecting v2.1:
 - [Phase 08-parameter-sweep-runner]: SweepConfig uses extra='allow' so arbitrary base config fields pass through to model_extra without re-declaration
 - [Phase 08-parameter-sweep-runner]: build_cell_configs() collects ALL validation errors (no fail-fast) so researcher sees full error surface at once
 - [Phase 08-parameter-sweep-runner]: pending_cells includes 'running' status — interrupted cells must be re-executed on resume per CONTEXT.md constraint
+- [Phase 08-parameter-sweep-runner P02]: run_dir in SweepCellRecord is relative to experiments_dir (project_root/experiments), not project_root
+- [Phase 08-parameter-sweep-runner P02]: sweep CLI does not expose --dry-run or --shuffle-seed flags (SWEEP-04 deferred; seed auto-generated and stored in manifest)
 
 ### Pending Todos
 
@@ -69,5 +72,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-19
-Stopped at: Completed 08-01-PLAN.md (SweepConfig + SweepManifest data models)
+Stopped at: Completed 08-02-PLAN.md (SweepRunner orchestrator + sweep CLI command — Phase 8 complete)
 Resume file: None
