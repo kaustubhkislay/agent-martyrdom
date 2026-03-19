@@ -9,9 +9,9 @@ Requirements for v2.1 Analysis Tooling milestone. Each maps to roadmap phases.
 
 ### Data Export
 
-- [ ] **EXPORT-01**: User can export experiment runs to two CSV files (runs.csv + steps.csv) with run_id foreign key and V2-aware variant columns
-- [ ] **EXPORT-02**: User can export structured JSON summaries per experiment
-- [ ] **EXPORT-03**: User can run `attractor export --experiment [name]` CLI subcommand to trigger export
+- [x] **EXPORT-01**: User can export experiment runs to two CSV files (runs.csv + steps.csv) with run_id foreign key and V2-aware variant columns
+- [x] **EXPORT-02**: User can export structured JSON summaries per experiment
+- [x] **EXPORT-03**: User can run `attractor export --experiment [name]` CLI subcommand to trigger export
 
 ### Cross-Variant Comparison
 
@@ -62,9 +62,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| EXPORT-01 | Phase 9 | Pending |
-| EXPORT-02 | Phase 9 | Pending |
-| EXPORT-03 | Phase 9 | Pending |
+| EXPORT-01 | Phase 9 | Complete |
+| EXPORT-02 | Phase 9 | Complete |
+| EXPORT-03 | Phase 9 | Complete |
 | COMP-01 | Phase 10 | Pending |
 | COMP-02 | Phase 10 | Pending |
 | SWEEP-01 | Phase 8 | Complete |

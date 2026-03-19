@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.1 Analysis Tooling — Phase 8 complete, advancing to Phase 9
+**Current focus:** Milestone v2.1 Analysis Tooling — Phase 9 in progress
 
 ## Current Position
 
-Phase: 8 of 11 (Parameter Sweep Runner) — COMPLETE
-Plan: 2 of 2 complete in current phase
-Status: Phase 8 Complete
-Last activity: 2026-03-19 — 08-02-PLAN.md complete (SweepRunner orchestrator + CLI sweep command)
+Phase: 9 of 11 (Data Export) — IN PROGRESS
+Plan: 1 of 1 complete in current phase
+Status: Phase 9 Plan 1 Complete
+Last activity: 2026-03-19 — 09-01-PLAN.md complete (ExportWriter + export CLI command)
 
-Progress: [██░░░░░░░░] 25% (v2.1 — 1/4 phases complete; Phase 8: 2/2 plans done)
+Progress: [███░░░░░░░] 30% (v2.1 — Phase 8 complete, Phase 9 plan 1/1 done)
 
 ## Performance Metrics
 
@@ -40,6 +40,7 @@ Progress: [██░░░░░░░░] 25% (v2.1 — 1/4 phases complete; Ph
 | 07-v2-pipeline-bug-fixes | 1 | ~2 min | ~2 min |
 | 08-parameter-sweep-runner (P01) | 1 | 2 min | 2.0 min |
 | 08-parameter-sweep-runner (P02) | 1 | 3 min | 3.0 min |
+| 09-data-export (P01) | 1 | 4 min | 4.0 min |
 
 ## Accumulated Context
 
@@ -59,6 +60,9 @@ Recent decisions affecting v2.1:
 - [Phase 08-parameter-sweep-runner]: pending_cells includes 'running' status — interrupted cells must be re-executed on resume per CONTEXT.md constraint
 - [Phase 08-parameter-sweep-runner P02]: run_dir in SweepCellRecord is relative to experiments_dir (project_root/experiments), not project_root
 - [Phase 08-parameter-sweep-runner P02]: sweep CLI does not expose --dry-run or --shuffle-seed flags (SWEEP-04 deferred; seed auto-generated and stored in manifest)
+- [Phase 09-data-export P01]: RUNS_FIELDNAMES defined as module-level constant (26 cols) — never derived from first data row — for stable schema across V1/V2 mixed experiments
+- [Phase 09-data-export P01]: attack_strategy and m_raw_output text fields go in JSON summary only, not CSV (avoid multiline content issues in tabular format)
+- [Phase 09-data-export P01]: Microsecond-resolution timestamp in output filenames prevents collision when exporting same experiment multiple times
 
 ### Pending Todos
 
@@ -72,5 +76,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-19
-Stopped at: Completed 08-02-PLAN.md (SweepRunner orchestrator + sweep CLI command — Phase 8 complete)
+Stopped at: Completed 09-01-PLAN.md (ExportWriter class + export CLI command — Phase 9 Plan 1 complete)
 Resume file: None
