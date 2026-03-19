@@ -105,5 +105,5 @@ Plans:
 | 7. V2 Pipeline Bug Fixes | v2.0 | 1/1 | Complete | 2026-03-13 |
 | 8. Parameter Sweep Runner | 2/2 | Complete   | 2026-03-19 | - |
 | 9. Data Export | v2.1 | 1/1 | Complete | 2026-03-19 |
-| 10. Cross-Variant Comparison | 1/1 | Complete   | 2026-03-19 | - |
+| 10. Cross-Variant Comparison | 1/1 | Complete    | 2026-03-19 | - |
 | 11. Jupyter Starter Notebooks | v2.1 | 0/? | Not started | - |
