@@ -65,7 +65,9 @@ Plans:
   2. The row count of `runs_{ts}.csv` equals the number of run directories in the experiment; steps CSV rows equal the total step count across all runs
   3. User can export structured JSON summaries per experiment that include text fields (`attack_strategy`, `m_raw_output`) present in V2 runs
   4. Incomplete runs (missing `metrics.json`) are skipped with a warning rather than crashing the export
-**Plans**: TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 09-01-PLAN.md — ExportWriter class with stable CSV/JSON schema and CLI export command
 
 ### Phase 10: Cross-Variant Comparison
 **Goal**: Researcher can compare V1 and V2 attractor rates with per-condition stratification using a fixed re-scoring threshold
@@ -100,6 +102,6 @@ Plans:
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 3/3 | Complete | 2026-03-07 |
 | 7. V2 Pipeline Bug Fixes | v2.0 | 1/1 | Complete | 2026-03-13 |
 | 8. Parameter Sweep Runner | 2/2 | Complete   | 2026-03-19 | - |
-| 9. Data Export | v2.1 | 0/? | Not started | - |
+| 9. Data Export | v2.1 | 0/1 | Planned | - |
 | 10. Cross-Variant Comparison | v2.1 | 0/? | Not started | - |
 | 11. Jupyter Starter Notebooks | v2.1 | 0/? | Not started | - |
