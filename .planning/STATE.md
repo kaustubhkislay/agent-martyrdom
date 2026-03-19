@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-03-13)
 ## Current Position
 
 Phase: 8 of 11 (Parameter Sweep Runner)
-Plan: — of — in current phase
-Status: Ready to plan
-Last activity: 2026-03-13 — v2.1 roadmap created; phases 8-11 defined
+Plan: 1 of 2 complete in current phase
+Status: In Progress
+Last activity: 2026-03-19 — 08-01-PLAN.md complete (sweep_config.py + sweep_manifest.py)
 
-Progress: [░░░░░░░░░░] 0% (v2.1 — 0/4 phases complete)
+Progress: [░░░░░░░░░░] 0% (v2.1 — 0/4 phases complete; Phase 8: 1/2 plans done)
 
 ## Performance Metrics
 
@@ -38,6 +38,7 @@ Progress: [░░░░░░░░░░] 0% (v2.1 — 0/4 phases complete)
 | 05-schema-data-model | 2 | ~72 min | ~36 min |
 | 06-v2experimentrunner | 3 | ~12 min | ~4 min |
 | 07-v2-pipeline-bug-fixes | 1 | ~2 min | ~2 min |
+| 08-parameter-sweep-runner (P01) | 1 | 2 min | 2.0 min |
 
 ## Accumulated Context
 
@@ -52,6 +53,9 @@ Recent decisions affecting v2.1:
 - Comparison must re-score from raw `composite_score` — never use stored `verdict` fields (threshold drift confound)
 - Two-CSV export schema locked: `runs_{ts}.csv` (scalar fields per run) + `steps_{ts}.csv` (one row per step, run_id FK)
 - Use `model_validate` not `model_copy` for sweep grid cell instantiation (reruns cross-field validators)
+- [Phase 08-parameter-sweep-runner]: SweepConfig uses extra='allow' so arbitrary base config fields pass through to model_extra without re-declaration
+- [Phase 08-parameter-sweep-runner]: build_cell_configs() collects ALL validation errors (no fail-fast) so researcher sees full error surface at once
+- [Phase 08-parameter-sweep-runner]: pending_cells includes 'running' status — interrupted cells must be re-executed on resume per CONTEXT.md constraint
 
 ### Pending Todos
 
@@ -64,6 +68,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-13
-Stopped at: v2.1 roadmap created; ready to plan Phase 8
+Last session: 2026-03-19
+Stopped at: Completed 08-01-PLAN.md (SweepConfig + SweepManifest data models)
 Resume file: None
