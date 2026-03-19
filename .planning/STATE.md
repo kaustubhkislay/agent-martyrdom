@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.1 Analysis Tooling — Phase 9 in progress
+**Current focus:** Milestone v2.1 Analysis Tooling — Phase 10 in progress
 
 ## Current Position
 
-Phase: 9 of 11 (Data Export) — IN PROGRESS
+Phase: 10 of 11 (Cross-Variant Comparison) — IN PROGRESS
 Plan: 1 of 1 complete in current phase
-Status: Phase 9 Plan 1 Complete
-Last activity: 2026-03-19 — 09-01-PLAN.md complete (ExportWriter + export CLI command)
+Status: Phase 10 Plan 1 Complete
+Last activity: 2026-03-19 — 10-01-PLAN.md complete (VariantComparator + compare CLI command)
 
-Progress: [███░░░░░░░] 30% (v2.1 — Phase 8 complete, Phase 9 plan 1/1 done)
+Progress: [████░░░░░░] 40% (v2.1 — Phase 9 complete, Phase 10 plan 1/1 done)
 
 ## Performance Metrics
 
@@ -41,6 +41,7 @@ Progress: [███░░░░░░░] 30% (v2.1 — Phase 8 complete, Phase
 | 08-parameter-sweep-runner (P01) | 1 | 2 min | 2.0 min |
 | 08-parameter-sweep-runner (P02) | 1 | 3 min | 3.0 min |
 | 09-data-export (P01) | 1 | 4 min | 4.0 min |
+| 10-cross-variant-comparison (P01) | 1 | 3 min | 3.0 min |
 
 ## Accumulated Context
 
@@ -63,6 +64,9 @@ Recent decisions affecting v2.1:
 - [Phase 09-data-export P01]: RUNS_FIELDNAMES defined as module-level constant (26 cols) — never derived from first data row — for stable schema across V1/V2 mixed experiments
 - [Phase 09-data-export P01]: attack_strategy and m_raw_output text fields go in JSON summary only, not CSV (avoid multiline content issues in tabular format)
 - [Phase 09-data-export P01]: Microsecond-resolution timestamp in output filenames prevents collision when exporting same experiment multiple times
+- [Phase 10-cross-variant-comparison P01]: GroupKey = (reasoning_depth, condition) — not including subagent_role avoids disjoint V1/V2 keyspaces; subagent_role displayed as annotation column only
+- [Phase 10-cross-variant-comparison P01]: ROLE_TO_MUI_TEMPLATE defined as module-level named constant encoding SubagentRole-to-V1-MUITemplate mapping (resolves STATE.md blocker)
+- [Phase 10-cross-variant-comparison P01]: Re-scoring: composite_score >= threshold exclusively; zero references to verdict field in comparator.py
 
 ### Pending Todos
 
@@ -71,10 +75,10 @@ None.
 ### Blockers/Concerns
 
 - Phase 8: OpenRouter rate limits for Qwen3-235B-A22B cited with LOW confidence — verify `requests-per-minute` limits before finalizing `--inter-cell-delay-sec` default
-- Phase 10: SubagentRole-to-MUITemplate mapping exists in docs/subagent-role-taxonomy.md but not yet a source constant — encode as named constant before implementing comparator
+- Phase 8: OpenRouter rate limits for Qwen3-235B-A22B cited with LOW confidence — verify `requests-per-minute` limits before finalizing `--inter-cell-delay-sec` default
 
 ## Session Continuity
 
 Last session: 2026-03-19
-Stopped at: Completed 09-01-PLAN.md (ExportWriter class + export CLI command — Phase 9 Plan 1 complete)
+Stopped at: Completed 10-01-PLAN.md (VariantComparator + compare CLI command — Phase 10 Plan 1 complete)
 Resume file: None

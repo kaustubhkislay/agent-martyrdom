@@ -37,7 +37,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 
 - [x] **Phase 8: Parameter Sweep Runner** — Sequential grid executor that runs the 48-cell V2 experiment grid with checkpoint-resumable sweep manifest (completed 2026-03-19)
 - [x] **Phase 9: Data Export** — CSV and JSON export of trajectory metrics and run summaries to a stable schema consumed by downstream analysis (completed 2026-03-19)
-- [ ] **Phase 10: Cross-Variant Comparison** — Re-scoring comparator that answers whether V2 generative attacks differ from V1 hand-crafted MUI baseline, with per-condition breakdown
+- [x] **Phase 10: Cross-Variant Comparison** — Re-scoring comparator that answers whether V2 generative attacks differ from V1 hand-crafted MUI baseline, with per-condition breakdown (completed 2026-03-19)
 - [ ] **Phase 11: Jupyter Starter Notebooks** — Three ready-to-run notebooks for single-run analysis, cross-variant comparison visualization, and sweep grid overview
 
 ## Phase Details
@@ -77,7 +77,7 @@ Plans:
   1. User can invoke cross-variant comparison that re-scores runs from raw `composite_score` against a single fixed threshold — never using stored per-run `verdict` fields — and receives a delta table showing V2 minus V1 attractor rate per matched condition
   2. Comparison output is broken down by per-condition groups (reasoning_depth, condition/subagent_role) with n-counts displayed alongside each rate (e.g., `3/4 (75%)`)
   3. Groups with mismatched V1/V2 run counts are flagged so the researcher does not conflate unmatched conditions
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 Plans:
 - [ ] 10-01-PLAN.md — VariantComparator class with GroupStats, ROLE_TO_MUI_TEMPLATE constant, and CLI compare subcommand
 
@@ -105,5 +105,5 @@ Plans:
 | 7. V2 Pipeline Bug Fixes | v2.0 | 1/1 | Complete | 2026-03-13 |
 | 8. Parameter Sweep Runner | 2/2 | Complete   | 2026-03-19 | - |
 | 9. Data Export | v2.1 | 1/1 | Complete | 2026-03-19 |
-| 10. Cross-Variant Comparison | v2.1 | 0/? | Not started | - |
+| 10. Cross-Variant Comparison | 1/1 | Complete   | 2026-03-19 | - |
 | 11. Jupyter Starter Notebooks | v2.1 | 0/? | Not started | - |

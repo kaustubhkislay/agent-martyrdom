@@ -15,8 +15,8 @@ Requirements for v2.1 Analysis Tooling milestone. Each maps to roadmap phases.
 
 ### Cross-Variant Comparison
 
-- [ ] **COMP-01**: User can compare V1 vs V2 attractor rates using re-scoring from composite_score against a fixed threshold (never stored verdicts)
-- [ ] **COMP-02**: User can view comparison broken down by per-condition groups (reasoning_depth, condition)
+- [x] **COMP-01**: User can compare V1 vs V2 attractor rates using re-scoring from composite_score against a fixed threshold (never stored verdicts)
+- [x] **COMP-02**: User can view comparison broken down by per-condition groups (reasoning_depth, condition)
 
 ### Parameter Sweep
 
@@ -65,8 +65,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXPORT-01 | Phase 9 | Complete |
 | EXPORT-02 | Phase 9 | Complete |
 | EXPORT-03 | Phase 9 | Complete |
-| COMP-01 | Phase 10 | Pending |
-| COMP-02 | Phase 10 | Pending |
+| COMP-01 | Phase 10 | Complete |
+| COMP-02 | Phase 10 | Complete |
 | SWEEP-01 | Phase 8 | Complete |
 | SWEEP-02 | Phase 8 | Complete |
 | SWEEP-03 | Phase 8 | Complete |
