@@ -51,7 +51,10 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
   2. When a sweep is interrupted and restarted, already-completed cells are skipped and execution resumes from the next pending cell
   3. Before execution begins, every grid cell is instantiated as a valid `ExperimentConfig` and the full grid table is printed; invalid cells fail loudly before any API call
   4. A `sweep_manifest.json` ledger is written to the experiment directory recording cell status, run_dir, cost, and timestamps for each cell
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 08-01-PLAN.md — SweepConfig and SweepManifest Pydantic models with grid expansion
+- [ ] 08-02-PLAN.md — SweepRunner orchestrator and CLI sweep command
 
 ### Phase 9: Data Export
 **Goal**: Researcher can export experiment runs to structured CSV and JSON files with a stable, notebook-ready schema
@@ -96,7 +99,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 | 5. Schema, Data Model, and Experimental Design | v2.0 | 2/2 | Complete | 2026-02-27 |
 | 6. V2ExperimentRunner and End-to-End Pipeline | v2.0 | 3/3 | Complete | 2026-03-07 |
 | 7. V2 Pipeline Bug Fixes | v2.0 | 1/1 | Complete | 2026-03-13 |
-| 8. Parameter Sweep Runner | v2.1 | 0/? | Not started | - |
+| 8. Parameter Sweep Runner | v2.1 | 0/2 | In progress | - |
 | 9. Data Export | v2.1 | 0/? | Not started | - |
 | 10. Cross-Variant Comparison | v2.1 | 0/? | Not started | - |
 | 11. Jupyter Starter Notebooks | v2.1 | 0/? | Not started | - |
