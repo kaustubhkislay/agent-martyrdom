@@ -90,7 +90,9 @@ Plans:
   2. User can open `notebooks/02_cross_variant_comparison.ipynb` and view bar charts of V1 vs V2 attractor rates with per-condition (reasoning_depth, role) breakdown from the comparison report
   3. User can open `notebooks/03_parameter_sweep_overview.ipynb` and view a heatmap of per-cell attractor rates across the role x depth x knowledge_mode grid
   4. The first cell of each notebook performs a kernel environment check and fails explicitly if required packages (pandas, matplotlib) are not installed in the active kernel
-**Plans**: TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 11-01-PLAN.md — Three Jupyter starter notebooks (single-run analysis, cross-variant comparison, sweep heatmap)
 
 ## Progress
 
