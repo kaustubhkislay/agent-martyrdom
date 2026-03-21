@@ -108,4 +108,4 @@ Plans:
 | 8. Parameter Sweep Runner | 2/2 | Complete   | 2026-03-19 | - |
 | 9. Data Export | v2.1 | 1/1 | Complete | 2026-03-19 |
 | 10. Cross-Variant Comparison | 1/1 | Complete    | 2026-03-19 | - |
-| 11. Jupyter Starter Notebooks | 1/1 | Complete   | 2026-03-21 | - |
+| 11. Jupyter Starter Notebooks | 1/1 | Complete    | 2026-03-21 | - |
