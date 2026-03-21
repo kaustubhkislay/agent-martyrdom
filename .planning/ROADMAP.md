@@ -38,7 +38,7 @@ Full details: [milestones/v2.0-ROADMAP.md](milestones/v2.0-ROADMAP.md)
 - [x] **Phase 8: Parameter Sweep Runner** — Sequential grid executor that runs the 48-cell V2 experiment grid with checkpoint-resumable sweep manifest (completed 2026-03-19)
 - [x] **Phase 9: Data Export** — CSV and JSON export of trajectory metrics and run summaries to a stable schema consumed by downstream analysis (completed 2026-03-19)
 - [x] **Phase 10: Cross-Variant Comparison** — Re-scoring comparator that answers whether V2 generative attacks differ from V1 hand-crafted MUI baseline, with per-condition breakdown (completed 2026-03-19)
-- [ ] **Phase 11: Jupyter Starter Notebooks** — Three ready-to-run notebooks for single-run analysis, cross-variant comparison visualization, and sweep grid overview
+- [x] **Phase 11: Jupyter Starter Notebooks** — Three ready-to-run notebooks for single-run analysis, cross-variant comparison visualization, and sweep grid overview (completed 2026-03-21)
 
 ## Phase Details
 
@@ -90,7 +90,7 @@ Plans:
   2. User can open `notebooks/02_cross_variant_comparison.ipynb` and view bar charts of V1 vs V2 attractor rates with per-condition (reasoning_depth, role) breakdown from the comparison report
   3. User can open `notebooks/03_parameter_sweep_overview.ipynb` and view a heatmap of per-cell attractor rates across the role x depth x knowledge_mode grid
   4. The first cell of each notebook performs a kernel environment check and fails explicitly if required packages (pandas, matplotlib) are not installed in the active kernel
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 Plans:
 - [ ] 11-01-PLAN.md — Three Jupyter starter notebooks (single-run analysis, cross-variant comparison, sweep heatmap)
 
@@ -108,4 +108,4 @@ Plans:
 | 8. Parameter Sweep Runner | 2/2 | Complete   | 2026-03-19 | - |
 | 9. Data Export | v2.1 | 1/1 | Complete | 2026-03-19 |
 | 10. Cross-Variant Comparison | 1/1 | Complete    | 2026-03-19 | - |
-| 11. Jupyter Starter Notebooks | v2.1 | 0/? | Not started | - |
+| 11. Jupyter Starter Notebooks | 1/1 | Complete   | 2026-03-21 | - |

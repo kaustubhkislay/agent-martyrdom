@@ -26,9 +26,9 @@ Requirements for v2.1 Analysis Tooling milestone. Each maps to roadmap phases.
 
 ### Jupyter Notebooks
 
-- [ ] **NTBK-01**: User can open an analysis starter notebook that loads CSVs and visualizes basic attractor metrics
-- [ ] **NTBK-02**: User can open a comparison notebook that visualizes V1 vs V2 deltas per condition
-- [ ] **NTBK-03**: User can open a sweep overview notebook with grid heatmap and per-cell attractor rates
+- [x] **NTBK-01**: User can open an analysis starter notebook that loads CSVs and visualizes basic attractor metrics
+- [x] **NTBK-02**: User can open a comparison notebook that visualizes V1 vs V2 deltas per condition
+- [x] **NTBK-03**: User can open a sweep overview notebook with grid heatmap and per-cell attractor rates
 
 ## Future Requirements
 
@@ -70,9 +70,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SWEEP-01 | Phase 8 | Complete |
 | SWEEP-02 | Phase 8 | Complete |
 | SWEEP-03 | Phase 8 | Complete |
-| NTBK-01 | Phase 11 | Pending |
-| NTBK-02 | Phase 11 | Pending |
-| NTBK-03 | Phase 11 | Pending |
+| NTBK-01 | Phase 11 | Complete |
+| NTBK-02 | Phase 11 | Complete |
+| NTBK-03 | Phase 11 | Complete |
 
 **Coverage:**
 - v2.1 requirements: 11 total

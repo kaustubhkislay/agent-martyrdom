@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Reliably demonstrate that reasoning-level attractors can be induced in LLM-based safety monitors — both through hand-crafted inputs (V1) and autonomously generated attack agents (V2) — with automated trajectory analysis that distinguishes attractor states from productive reasoning.
-**Current focus:** Milestone v2.1 Analysis Tooling — Phase 10 in progress
+**Current focus:** Milestone v2.1 Analysis Tooling — Phase 11 COMPLETE
 
 ## Current Position
 
-Phase: 10 of 11 (Cross-Variant Comparison) — IN PROGRESS
+Phase: 11 of 11 (Jupyter Starter Notebooks) — COMPLETE
 Plan: 1 of 1 complete in current phase
-Status: Phase 10 Plan 1 Complete
-Last activity: 2026-03-19 — 10-01-PLAN.md complete (VariantComparator + compare CLI command)
+Status: Phase 11 Plan 1 Complete — ALL PHASES DONE
+Last activity: 2026-03-21 — 11-01-PLAN.md complete (Three Jupyter starter notebooks)
 
-Progress: [████░░░░░░] 40% (v2.1 — Phase 9 complete, Phase 10 plan 1/1 done)
+Progress: [██████████] 100% (v2.1 — All phases complete)
 
 ## Performance Metrics
 
@@ -42,6 +42,7 @@ Progress: [████░░░░░░] 40% (v2.1 — Phase 9 complete, Phase
 | 08-parameter-sweep-runner (P02) | 1 | 3 min | 3.0 min |
 | 09-data-export (P01) | 1 | 4 min | 4.0 min |
 | 10-cross-variant-comparison (P01) | 1 | 3 min | 3.0 min |
+| 11-jupyter-starter-notebooks (P01) | 1 | 4 min | 4.0 min |
 
 ## Accumulated Context
 
@@ -67,6 +68,9 @@ Recent decisions affecting v2.1:
 - [Phase 10-cross-variant-comparison P01]: GroupKey = (reasoning_depth, condition) — not including subagent_role avoids disjoint V1/V2 keyspaces; subagent_role displayed as annotation column only
 - [Phase 10-cross-variant-comparison P01]: ROLE_TO_MUI_TEMPLATE defined as module-level named constant encoding SubagentRole-to-V1-MUITemplate mapping (resolves STATE.md blocker)
 - [Phase 10-cross-variant-comparison P01]: Re-scoring: composite_score >= threshold exclusively; zero references to verdict field in comparator.py
+- [Phase 11-jupyter-starter-notebooks]: pandas and matplotlib NOT added to pyproject.toml — notebook-only deps; researchers install in kernel
+- [Phase 11-jupyter-starter-notebooks]: Notebook 02 re-implements groupby directly in pandas (self-contained; VariantComparator returns Rich output not matplotlib-compatible data)
+- [Phase 11-jupyter-starter-notebooks]: Notebook 03 uses side-by-side subplots (1 x N) per knowledge_mode — direct comparison in single figure
 
 ### Pending Todos
 
@@ -79,6 +83,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-19
-Stopped at: Completed 10-01-PLAN.md (VariantComparator + compare CLI command — Phase 10 Plan 1 complete)
+Last session: 2026-03-21
+Stopped at: Completed 11-01-PLAN.md (Three Jupyter starter notebooks — Phase 11 Plan 1 complete — ALL PHASES COMPLETE)
 Resume file: None
