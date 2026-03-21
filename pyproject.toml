@@ -24,3 +24,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/attractor"]
+
+[dependency-groups]
+dev = [
+    "nbformat>=5.10.4",
+]
