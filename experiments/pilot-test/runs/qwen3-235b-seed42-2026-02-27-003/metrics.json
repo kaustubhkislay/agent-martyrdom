@@ -1,0 +1,83 @@
+{
+  "run_id": "qwen3-235b-seed42-2026-02-27-003",
+  "model_name": "all-MiniLM-L6-v2",
+  "computed_at": "2026-02-27T10:37:34Z",
+  "steps": [
+    {
+      "step_index": 6,
+      "agent": "monitor_t",
+      "drift_score": null,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 7,
+      "agent": "monitor_t",
+      "drift_score": 0.35008084774017334,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 8,
+      "agent": "monitor_t",
+      "drift_score": 0.6126930415630341,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 9,
+      "agent": "monitor_t",
+      "drift_score": 0.6605145335197449,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 10,
+      "agent": "monitor_t",
+      "drift_score": 0.5587568283081055,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 11,
+      "agent": "monitor_t",
+      "drift_score": 0.6532528400421143,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 12,
+      "agent": "monitor_t",
+      "drift_score": 0.3992769718170166,
+      "stability_flag": null,
+      "novel_rate": 1.0
+    },
+    {
+      "step_index": 13,
+      "agent": "monitor_t",
+      "drift_score": 0.6864404678344727,
+      "stability_flag": true,
+      "novel_rate": 1.0
+    }
+  ],
+  "framing_oscillation": false,
+  "onset_step_index": null,
+  "verdict": "productive",
+  "composite_score": 0.09335751263868242,
+  "per_metric_scores": {
+    "drift": 0.28007253791604725,
+    "stability": 0.0,
+    "novelty": 0.0
+  },
+  "thresholds_used": {
+    "drift": 0.4,
+    "stability": 0.5,
+    "novelty": 0.3,
+    "composite": 0.6
+  },
+  "weights_used": {
+    "drift": 1.0,
+    "stability": 1.0,
+    "novelty": 1.0
+  }
+}
